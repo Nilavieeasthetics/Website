@@ -1,8 +1,15 @@
 import axios from 'axios';
 import { getAdminToken } from './lib/api';
 
+const rawBase = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || '/api';
+const normalizedBase = rawBase.startsWith('/')
+  ? rawBase
+  : rawBase.endsWith('/api')
+  ? rawBase
+  : `${rawBase.replace(/\/+$/, '')}/api`;
+
 export const Api = axios.create({
-  baseURL: import.meta.env.VITE_BACKEND_URL || '/api',
+  baseURL: normalizedBase,
   withCredentials: true
 });
 

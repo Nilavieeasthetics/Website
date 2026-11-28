@@ -54,12 +54,27 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite, logoImageUrl 
       const idToken = await firebaseUser.getIdToken();
       setAdminToken(idToken);
 
-      // Verify token & role with backend
-      const res = await Api.post(
-        '/auth/login',
-        { idToken, email: firebaseUser.email },
-        { headers: { Authorization: `Bearer ${idToken}` } }
-      );
+      // Verify token & role with backend (with auto-retry on cold start / restart)
+      let res;
+      try {
+        res = await Api.post(
+          '/auth/login',
+          { idToken, email: firebaseUser.email },
+          { headers: { Authorization: `Bearer ${idToken}` }, timeout: 12000 }
+        );
+      } catch (firstErr) {
+        const status = firstErr.response?.status;
+        if (!firstErr.response || status === 502 || status === 503) {
+          await new Promise((r) => setTimeout(r, 1200));
+          res = await Api.post(
+            '/auth/login',
+            { idToken, email: firebaseUser.email },
+            { headers: { Authorization: `Bearer ${idToken}` }, timeout: 15000 }
+          );
+        } else {
+          throw firstErr;
+        }
+      }
 
       if (res.data?.success && res.data?.user) {
         onLoginSuccess(res.data.user);
@@ -78,7 +93,7 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite, logoImageUrl 
       } else if (serverMsg) {
         setError(serverMsg);
       } else {
-        setError('Security verification failed. Please ensure the backend server is running.');
+        setError('Security verification failed: Unable to reach backend server. Please ensure the server is running on port 2004.');
       }
     }
   };

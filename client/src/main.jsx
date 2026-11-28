@@ -5,13 +5,15 @@ import './index.css';
 import './grand.css';
 import './admin.css';
 
-// Automatically route relative /api requests to external backend if VITE_API_URL is set
-const apiBase = import.meta.env.VITE_API_URL;
-if (apiBase && typeof window !== 'undefined') {
+// Automatically route relative /api requests to external backend if VITE_BACKEND_URL or VITE_API_URL is configured
+const rawBase = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || '';
+if (rawBase && typeof window !== 'undefined' && !rawBase.startsWith('/')) {
+  // Normalize base: strip trailing slash and trailing /api so we can cleanly append /api/...
+  const normalizedBase = rawBase.replace(/\/+$/, '').replace(/\/api$/, '');
   const rawFetch = window.fetch.bind(window);
   window.fetch = (input, init) => {
     if (typeof input === 'string' && input.startsWith('/api')) {
-      input = `${apiBase.replace(/\/+$/, '')}${input}`;
+      input = `${normalizedBase}${input}`;
     }
     return rawFetch(input, init);
   };
@@ -22,4 +24,3 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <App />
   </React.StrictMode>
 );
-

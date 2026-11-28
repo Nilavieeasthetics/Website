@@ -33,10 +33,10 @@ export const connectdb = async () => {
   try {
     mongoose.set('strictQuery', false);
     cachedPromise = mongoose.connect(uri, {
-      serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 5000,
-      socketTimeoutMS: 10000,
-      bufferCommands: false
+      serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+      socketTimeoutMS: 20000,
+      bufferCommands: true
     }).then(async (conn) => {
       console.log("✅ MongoDB Atlas connected successfully.");
       // Seed and sync any initial data to MongoDB asynchronously

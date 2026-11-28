@@ -124,10 +124,11 @@ export const Login = async (req, res) => {
     }
 
     if (sessionToken) {
+      const isProduction = process.env.NODE === 'production' || process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
       res.cookie('nilavee_token', sessionToken, {
         httpOnly: true,
-        secure: process.env.NODE === 'production' || process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        secure: isProduction,
+        sameSite: isProduction ? 'none' : 'lax',
         maxAge: 24 * 60 * 60 * 1000
       });
     }
@@ -207,10 +208,11 @@ export const GetUser = async (req, res) => {
 };
 
 export const logoutAdmin = (req, res) => {
+  const isProduction = process.env.NODE === 'production' || process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   res.clearCookie('nilavee_token', {
     httpOnly: true,
-    secure: process.env.NODE === 'production' || process.env.NODE_ENV === 'production',
-    sameSite: 'strict'
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax'
   });
   return res.status(200).json({ success: true, message: 'Signed out successfully' });
 };
