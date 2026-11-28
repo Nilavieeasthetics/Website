@@ -77,7 +77,12 @@ app.get('/', (req, res) => {
   });
 });
 
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
+  try {
+    await connectdb();
+  } catch (err) {
+    console.error('[Health Check DB Connect]', err.message);
+  }
   const dbState = mongoose.connection ? mongoose.connection.readyState : 0;
   const dbStatus = dbState === 1 ? 'connected' : dbState === 2 ? 'connecting' : 'disconnected';
   res.json({
