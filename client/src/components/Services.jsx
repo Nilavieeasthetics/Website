@@ -2,22 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { ArrowRight, Sparkles, Calendar, Clock } from 'lucide-react';
 
 export default function Services({ onSelectService, onNavigate, servicesImages = {}, serviceCategories = [] }) {
-  const defaultImages = {
-    facial: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=1000&q=85',
-    skin: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=1000&q=85',
-    hair: 'https://images.unsplash.com/photo-1560869713-7d0a29430803?auto=format&fit=crop&w=1000&q=85',
-    nails: 'https://images.unsplash.com/photo-1632345031435-8727f6897d53?auto=format&fit=crop&w=1000&q=85',
-    bridal: 'https://images.unsplash.com/photo-1487412720507-e7ab37603c6f?auto=format&fit=crop&w=1000&q=85',
-    wax: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1000&q=85',
-    wellness: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1000&q=85'
-  };
-
   const servicesList = (Array.isArray(serviceCategories) && serviceCategories.length > 0)
     ? serviceCategories.map(cat => ({
         id: cat.id,
         name: cat.name,
         short: cat.name,
-        image: cat.image || servicesImages[cat.id] || defaultImages[cat.id] || 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1000&q=85',
+        image: cat.image || servicesImages[cat.id] || servicesImages[(cat.id || '').toLowerCase()] || '/nilavi-gold-brand.png',
         desc: cat.description || `Specialized ${cat.name} treatments customized around your personal wellness goals.`,
         pricePrefix: 'from',
         price: '₹900',

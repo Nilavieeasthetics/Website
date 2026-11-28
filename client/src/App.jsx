@@ -35,8 +35,25 @@ export default function App() {
   // The admin is only signed in once the server confirms the stored session token
   const [adminUser, setAdminUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [siteSettings, setSiteSettings] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+
+  // Fast-boot: instantly initialize from localStorage to eliminate loading lag & default image flash
+  const [siteSettings, setSiteSettings] = useState(() => {
+    try {
+      const cached = localStorage.getItem('nilavi_site_settings');
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Only show preloader on first-ever visit when no cached settings exist
+  const [isLoading, setIsLoading] = useState(() => {
+    try {
+      return !localStorage.getItem('nilavi_site_settings');
+    } catch {
+      return true;
+    }
+  });
 
   // Studio WhatsApp configuration
   const WHATSAPP_NUMBER = import.meta.env.VITE_WHATSAPP_NUMBER || '916383643060';
@@ -48,24 +65,33 @@ export default function App() {
       .then(data => {
         if (data.success && data.data) {
           setSiteSettings(data.data);
+          try {
+            localStorage.setItem('nilavi_site_settings', JSON.stringify(data.data));
+          } catch {}
         }
         return data;
       })
       .catch(() => null);
   };
 
-  // Initial Full-Application Data Preloading with Preloader Sync
+  // Instant Application Preloading without artificial delay
   useEffect(() => {
     let cancelled = false;
 
-    // Minimum visual display duration for the luxury lipstick reveal animation (1.8s)
-    const minTimer = new Promise(resolve => setTimeout(resolve, 1800));
-    // Maximum safety cap in case of slow or offline network (5s)
-    const safetyTimer = new Promise(resolve => setTimeout(resolve, 5000));
+    // Safety timeout: never block UI for more than 1s under any network condition
+    const safetyTimer = setTimeout(() => {
+      if (!cancelled) setIsLoading(false);
+    }, 1000);
 
-    const settingsPromise = fetchSettings();
-    const servicesPromise = fetch('/api/services').then(r => r.json()).catch(() => null);
-    const authPromise = verifyAdminSession().then(user => {
+    // Fetch fresh settings in background
+    fetchSettings().finally(() => {
+      if (!cancelled) {
+        setIsLoading(false);
+      }
+    });
+
+    // Background verify admin session (non-blocking for customer view)
+    verifyAdminSession().then(user => {
       if (!cancelled) {
         setAdminUser(user);
         setAuthChecked(true);
@@ -76,19 +102,10 @@ export default function App() {
       return null;
     });
 
-    // Wait for all initial data to fetch + aesthetic animation reveal timer
-    Promise.race([
-      Promise.all([settingsPromise, servicesPromise, authPromise, minTimer]),
-      safetyTimer
-    ]).finally(() => {
-      if (!cancelled) {
-        setIsLoading(false);
-      }
-    });
-
     onUnauthorized(() => setAdminUser(null));
     return () => {
       cancelled = true;
+      clearTimeout(safetyTimer);
       onUnauthorized(null);
     };
   }, []);

@@ -5,7 +5,7 @@ import { generalEnquiryMessage, waLink } from '../lib/whatsapp';
 
 export default function Hero({
   whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER || '916383643060',
-  heroImageUrl = 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=1200&q=85',
+  heroImageUrl = '',
   heroTagline = 'Aesthetics and beauty studio, Chennai',
   heroTitle = 'Soft light for skin, hair and nails.',
   heroSubtitle = 'Gentle, personalized and unhurried treatments planned around your skin, hair care, makeup, and wellness goals.',
@@ -93,12 +93,22 @@ export default function Hero({
           <div className="hero-portrait-frame">
             <div className="portrait-arch-backdrop" />
             <div className="portrait-arch-main">
-              <img
-                src={heroImageUrl}
-                alt="Aesthetic skincare treatment and beauty studio portrait at நிலவி Chennai"
-                className="portrait-img"
-                loading="eager"
-              />
+              {heroImageUrl ? (
+                <img
+                  src={heroImageUrl}
+                  alt="Aesthetic skincare treatment and beauty studio portrait at நிலவி Chennai"
+                  className="portrait-img"
+                  loading="eager"
+                />
+              ) : (
+                <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'radial-gradient(circle, rgba(197, 155, 63, 0.15) 0%, rgba(20, 10, 30, 0.95) 80%)' }}>
+                  <img
+                    src="/nilavi-gold-brand.png"
+                    alt="Nilavi Aesthetics"
+                    style={{ maxWidth: '65%', opacity: 0.85, filter: 'drop-shadow(0 4px 14px rgba(197, 155, 63, 0.4))' }}
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>

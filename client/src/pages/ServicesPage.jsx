@@ -54,7 +54,7 @@ export default function ServicesPage({ onNavigate, servicesImages = {}, serviceC
             const catImage = catObj?.image ||
                              servicesImages[apiSvc.category] ||
                              servicesImages[(apiSvc.category || '').toLowerCase()] ||
-                             'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1000&q=85';
+                             '/nilavi-gold-brand.png';
 
             const resolvedImage = apiSvc.image || catImage;
 
@@ -238,7 +238,7 @@ export default function ServicesPage({ onNavigate, servicesImages = {}, serviceC
                                 )?.image ||
                                 servicesImages[svc.category] ||
                                 servicesImages[(svc.category || '').toLowerCase()] ||
-                                'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1000&q=85'
+                                '/nilavi-gold-brand.png'
                               }
                               alt={svc.name}
                               className="expanded-photo"
