@@ -1,8 +1,10 @@
 // One place for every WhatsApp message the site and the admin send.
 // WhatsApp renders *text* as bold, so the templates use that for labels.
 
-export const STUDIO_NAME = 'நிலவி Aesthetics & Beauty Studio';
-export const STUDIO_ADDRESS = '12, Lakeview Street, Tambaram, Chennai 600045';
+import { STUDIO } from './studio';
+
+export const STUDIO_NAME = `${STUDIO.tamilName} ${STUDIO.legalName}`;
+export const STUDIO_ADDRESS = STUDIO.address;
 
 const rupees = (n) => `₹${(Number(n) || 0).toLocaleString('en-IN')}`;
 
@@ -37,61 +39,22 @@ const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || 'there'
 /* ---------- Customer -> studio (sent from the website) ---------- */
 
 export function generalEnquiryMessage() {
-  return lines(
-    '✨ *NILAVI AESTHETICS & BEAUTY STUDIO* ✨',
-    '_Bespoke Skin, Hair, Nails & Bridal Artistry • Chennai_',
-    '━━━━━━━━━━━━━━━━━━━━━━━━━━',
-    `Hello ${STUDIO_NAME} Team,`,
-    '',
-    'I am reaching out via your website to enquire about treatments and consultation availability.',
-    '',
-    '📋 *Consultation & Treatment Enquiry:*',
-    '• *Interested In:* [ Skin Care / Hair Spa / Manicure / Bridal / Wellness ]',
-    '• *Preferred Day & Time:* ',
-    '• *Specific Concern / Question:* ',
-    '',
-    '📸 _(Attaching a reference photo of my skin / hair for specialist assessment)_',
-    '',
-    'Could you please share your service menu and available appointment slots?',
-    'Thank you!',
-    '━━━━━━━━━━━━━━━━━━━━━━━━━━',
-    `📍 *Studio:* ${STUDIO_ADDRESS}`,
-    '🌐 *Website & Treatment Menu:* https://nilavi.studio'
-  );
+  return 'Hello Nilavee, I would like to know more about your services and appointment availability.';
 }
 
 export function serviceEnquiryMessage(service) {
-  const servicePriceStr = service.price
+  const price = service.price
     ? (typeof service.price === 'number' ? rupees(service.price) : service.price)
     : null;
-  const serviceTiming = service.dur || service.timing || '60 min';
   return lines(
-    '✨ *NILAVI AESTHETICS & BEAUTY STUDIO* ✨',
-    '_Treatment Consultation Enquiry_',
-    '━━━━━━━━━━━━━━━━━━━━━━━━━━',
-    `Hello ${STUDIO_NAME} Team,`,
-    '',
-    'I am interested in booking this treatment:',
-    '',
-    field('Treatment', service.name),
-    field('Duration', serviceTiming),
-    servicePriceStr ? field('Price Tier', servicePriceStr) : null,
-    service.image ? `🖼️ *Treatment Photo:* ${service.image}` : null,
-    '',
-    '• *Preferred Date / Slot:* ',
-    '• *Notes / Requests:* ',
-    '',
-    'Please let me know the upcoming available slots for this session.',
-    'Thank you!',
-    '━━━━━━━━━━━━━━━━━━━━━━━━━━',
-    `📍 *Studio:* ${STUDIO_ADDRESS}`,
-    '🌐 *Online Menu:* https://nilavi.studio'
+    `Hello Nilavee, I would like to enquire about your ${service.name}. Please share the details.`,
+    price ? `(Listed from ${price})` : null
   );
 }
 
 export function bookingRequestMessage(booking) {
   return lines(
-    '✨ *NILAVI AESTHETICS & BEAUTY STUDIO* ✨',
+    '✨ *NILAVEE AESTHETICS & BEAUTY STUDIO* ✨',
     '_New Appointment Booking Confirmation Request_',
     '━━━━━━━━━━━━━━━━━━━━━━━━━━',
     `Hello ${STUDIO_NAME} Team,`,
@@ -117,7 +80,7 @@ export function bookingRequestMessage(booking) {
 
 export function contactFormMessage(form) {
   return lines(
-    '✨ *NILAVI AESTHETICS & BEAUTY STUDIO* ✨',
+    '✨ *NILAVEE AESTHETICS & BEAUTY STUDIO* ✨',
     '_Website Consultation & Enquiry Form_',
     '━━━━━━━━━━━━━━━━━━━━━━━━━━',
     `Hello ${STUDIO_NAME} Team,`,

@@ -131,7 +131,7 @@ export default function ContactPage({ onNavigate, whatsappNumber = import.meta.e
               <span className="card-tag">Our Studio</span>
               <h2 className="card-headline">நிலவி Aesthetics &amp; Beauty</h2>
               <p className="card-subtext">
-                An unhurried sanctuary in Tambaram, Chennai dedicated to advanced skincare, hair therapy, nail artistry, and bridal makeup.
+                An unhurried sanctuary in Periyanaickenpalayam, Coimbatore dedicated to advanced skincare, hair therapy, nail artistry, and bridal makeup.
               </p>
 
               <div className="contact-meta-list">
@@ -142,9 +142,9 @@ export default function ContactPage({ onNavigate, whatsappNumber = import.meta.e
                   </div>
                   <div className="meta-text-box">
                     <b>Studio Address</b>
-                    <p>12, Lakeview Street, Tambaram, Chennai, Tamil Nadu 600045</p>
+                    <p>Periyanaickenpalayam, Coimbatore, Tamil Nadu</p>
                     <a
-                      href="https://maps.google.com/?q=Tambaram+Chennai"
+                      href="https://www.google.com/maps/search/?api=1&query=Nilavee+Aesthetics+Periyanaickenpalayam+Coimbatore"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="meta-action-link"

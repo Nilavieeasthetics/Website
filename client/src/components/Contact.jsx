@@ -98,7 +98,7 @@ export default function Contact({ onInquiryCreated, whatsappNumber = import.meta
               </span>
               <p>
                 <b>Studio</b>
-                <span>12, Lakeview Street, Tambaram, Chennai 600045</span>
+                <span>Periyanaickenpalayam, Coimbatore, Tamil Nadu</span>
               </p>
             </div>
 

@@ -1,20 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar } from 'lucide-react';
 import SvgDefs from './components/SvgDefs';
 import LoadingScreen from './components/LoadingScreen';
 import Header from './components/Header';
 import Hero from './components/Hero';
-import Marquee from './components/Marquee';
 import Services from './components/Services';
-import Ritual from './components/Ritual';
 import Gallery from './components/Gallery';
 import Reviews from './components/Reviews';
 import Footer from './components/Footer';
+import { Intro, WhyChoose, FinalCta } from './components/HomeSections';
+import { setPageMeta, resetPageMeta } from './lib/seo';
+import { STUDIO, WHATSAPP_NUMBER as STUDIO_WA } from './lib/studio';
 import WhatsAppFab from './components/WhatsAppFab';
 import { logoutAdmin, onUnauthorized, verifyAdminSession } from './lib/api';
 
 // Dedicated Customer Pages
 import ServicesPage from './pages/ServicesPage';
+import WorkshopsPage from './pages/WorkshopsPage';
 import ContactPage from './pages/ContactPage';
 import BookingPage from './pages/BookingPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -56,7 +57,7 @@ export default function App() {
   });
 
   // Studio WhatsApp configuration
-  const WHATSAPP_NUMBER = import.meta.env.VITE_WHATSAPP_NUMBER || '916383643060';
+  const WHATSAPP_NUMBER = STUDIO_WA;
 
   // Load site settings (custom logo, hero image, service images)
   const fetchSettings = () => {
@@ -142,6 +143,31 @@ export default function App() {
     };
   }, []);
 
+  // Per-route SEO metadata (service pages set their own)
+  useEffect(() => {
+    if (isAdminRoute) return;
+    if (currentPath === '/' || currentPath === '') {
+      setPageMeta({
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'BeautySalon',
+          name: STUDIO.legalName,
+          telephone: STUDIO.phoneDisplay,
+          image: siteSettings?.heroImageUrl || undefined,
+          address: { '@type': 'PostalAddress', addressLocality: STUDIO.locality, addressRegion: STUDIO.region, addressCountry: STUDIO.country },
+          areaServed: STUDIO.city,
+          url: window.location.origin
+        }
+      });
+    } else if (currentPath === '/contact') {
+      setPageMeta({ title: 'Contact | Nilavee Beauty Studio, Periyanaickenpalayam, Coimbatore', description: 'Visit or contact Nilavee Aesthetics & Beauty Studio in Periyanaickenpalayam, Coimbatore. Call, WhatsApp or book online.' });
+    } else if (currentPath === '/book-appointment' || currentPath === '/book') {
+      setPageMeta({ title: 'Book an Appointment | Nilavee, Coimbatore', description: 'Request an appointment at Nilavee Aesthetics & Beauty Studio, Coimbatore. We will confirm your slot with you.' });
+    } else if (!currentPath.startsWith('/services') && !currentPath.startsWith('/workshops')) {
+      resetPageMeta();
+    }
+  }, [currentPath, isAdminRoute, siteSettings?.heroImageUrl]);
+
   // Custom client-side router navigation
   const navigateTo = (to) => {
     if (to.startsWith('/admin') || to === '#admin') {
@@ -192,74 +218,17 @@ export default function App() {
     if (path === '/' || path === '') {
       return (
         <main id="top">
-          <Hero
-            whatsappNumber={WHATSAPP_NUMBER}
-            heroImageUrl={siteSettings?.heroImageUrl}
-            heroTagline={siteSettings?.heroTagline}
-            heroTitle={siteSettings?.heroTitle}
-            heroSubtitle={siteSettings?.heroSubtitle}
-            onNavigate={navigateTo}
-          />
-          <Marquee />
+          <Hero heroImageUrl={siteSettings?.heroImageUrl} onNavigate={navigateTo} />
+          <Intro imageUrl={siteSettings?.galleryImages?.[0]?.image} />
           <Services
             onNavigate={navigateTo}
             servicesImages={siteSettings?.servicesImages}
             serviceCategories={siteSettings?.serviceCategories}
           />
-          <Ritual />
+          <WhyChoose />
           <Gallery galleryImages={siteSettings?.galleryImages} />
           <Reviews />
-
-          {/* Homepage Booking CTA Banner */}
-          <section className="home-booking-cta-strip">
-            <div className="wrap">
-              <div className="cta-strip-card">
-                <div className="cta-strip-text">
-                  <span className="cta-strip-tag">Private Studio Sessions</span>
-                  <h2>Ready for skin, hair or bridal therapy?</h2>
-                  <p>
-                    Reserve your personalized consultation or treatment in our serene studio in Tambaram, Chennai.
-                  </p>
-                </div>
-                <div className="cta-strip-buttons">
-                  <button
-                    className="btn btn-gold"
-                    onClick={() => navigateTo('/book-appointment')}
-                  >
-                    <Calendar size={15} strokeWidth={1.8} />
-                    <span>Book an Appointment</span>
-                  </button>
-                  <button
-                    className="btn btn-outline-light"
-                    onClick={() => navigateTo('/services')}
-                  >
-                    View Services Menu
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Quick Location & Hours Preview */}
-          <section className="home-location-preview">
-            <div className="wrap">
-              <div className="location-preview-grid">
-                <div>
-                  <span className="loc-label">Visit Our Studio</span>
-                  <h3>12, Lakeview Street, Tambaram, Chennai 600045</h3>
-                  <p>Tue – Sun: 9:30 AM – 7:30 PM (Mondays Closed for Sanitation)</p>
-                </div>
-                <div className="loc-actions">
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => navigateTo('/contact')}
-                  >
-                    Contact &amp; Directions
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
+          <FinalCta onNavigate={navigateTo} />
         </main>
       );
     }
@@ -268,9 +237,16 @@ export default function App() {
       return (
         <ServicesPage
           onNavigate={navigateTo}
+          currentPath={currentPath}
           servicesImages={siteSettings?.servicesImages}
           serviceCategories={siteSettings?.serviceCategories}
         />
+      );
+    }
+
+    if (path === '/workshops' || path.startsWith('/workshops/')) {
+      return (
+        <WorkshopsPage onNavigate={navigateTo} currentPath={currentPath} whatsappNumber={WHATSAPP_NUMBER} />
       );
     }
 
@@ -326,7 +302,7 @@ export default function App() {
       ) : (
         <div className="site-wrapper">
           <Header
-            logoText={siteSettings?.logoText || 'நிலவி'}
+            logoText={siteSettings?.logoText || 'நிலவீ'}
             logoImageUrl={siteSettings?.logoImageUrl || ''}
             currentPath={currentPath}
             onNavigate={navigateTo}
@@ -336,8 +312,9 @@ export default function App() {
 
           <Footer
             onNavigate={navigateTo}
-            logoText={siteSettings?.logoText || 'நிலவி'}
+            logoText={siteSettings?.logoText || 'நிலவீ'}
             logoImageUrl={siteSettings?.logoImageUrl || ''}
+            serviceCategories={siteSettings?.serviceCategories}
           />
 
           <WhatsAppFab whatsappNumber={WHATSAPP_NUMBER} />

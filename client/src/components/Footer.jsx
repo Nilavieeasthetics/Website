@@ -1,142 +1,84 @@
 import React from 'react';
 import { MapPin, Phone, Mail, Clock, ArrowUpRight } from 'lucide-react';
+import WhatsAppIcon from './WhatsAppIcon';
+import { STUDIO, WHATSAPP_NUMBER, mapsUrl } from '../lib/studio';
+import { generalEnquiryMessage, waLink } from '../lib/whatsapp';
 
-export default function Footer({ onNavigate, logoText = 'நிலவி', logoImageUrl = '' }) {
-  const handleNav = (e, path) => {
+export default function Footer({ onNavigate, logoText = STUDIO.tamilName, logoImageUrl = '', serviceCategories = [] }) {
+  const go = (e, path) => {
     e.preventDefault();
     if (onNavigate) onNavigate(path);
     else window.location.href = path;
   };
+  const cats = (Array.isArray(serviceCategories) ? serviceCategories : []).slice(0, 6);
+  const tel = STUDIO.phoneDisplay.replace(/\s/g, '');
 
   return (
-    <footer className="site-footer">
-      <div className="wrap">
-        <div className="footer-top-grid">
-          {/* Column 1: Brand & Philosophy */}
-          <div className="footer-brand-col">
-            <a href="/" className="footer-logo-link" onClick={(e) => handleNav(e, '/')}>
-              {logoImageUrl ? (
-                <img
-                  src={logoImageUrl}
-                  alt={logoText}
-                  className="footer-logo-img"
-                />
-              ) : (
-                <div className="footer-logo-crest">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z" />
-                  </svg>
-                </div>
-              )}
-              <span className="footer-logo-text">{logoText}</span>
+    <footer className="nv-footer">
+      <div className="nv-wrap">
+        <div className="nv-footer-grid">
+          <div className="nv-footer-brand">
+            <a href="/" onClick={(e) => go(e, '/')} aria-label={`${STUDIO.name} home`}>
+              <img src={logoImageUrl || '/nilavi-gold-logo.png'} alt={logoText || STUDIO.name} className="nv-footer-logo" />
             </a>
-
-            <p className="footer-brand-desc">
-              A serene aesthetics and beauty studio in Tambaram, Chennai. We offer gentle, personalized treatments planned around your skin, hair care, and wellness goals.
+            <p>
+              {STUDIO.legalName} in {STUDIO.locality}, {STUDIO.city}. Personalised skin, hair and beauty care in a calm, hygienic studio.
             </p>
-
-            <div className="footer-tagline-badge">
-              <span>Soft light for skin, hair and nails</span>
+            <div className="nv-footer-social">
+              <a href={waLink(WHATSAPP_NUMBER, generalEnquiryMessage())} target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">
+                <WhatsAppIcon size={18} strokeWidth={1.8} />
+              </a>
+              {STUDIO.instagram && (
+                <a href={STUDIO.instagram} target="_blank" rel="noopener noreferrer" aria-label="Nilavee on Instagram">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" /></svg>
+                </a>
+              )}
             </div>
           </div>
 
-          {/* Column 2: Quick Links */}
-          <div className="footer-nav-col">
-            <h5 className="footer-col-title">Navigation</h5>
-            <ul className="footer-links-list">
-              <li>
-                <a href="/" onClick={(e) => handleNav(e, '/')}>Home Overview</a>
-              </li>
-              <li>
-                <a href="/services" onClick={(e) => handleNav(e, '/services')}>All Services &amp; Pricing</a>
-              </li>
-              <li>
-                <a href="/#ritual" onClick={(e) => handleNav(e, '/#ritual')}>The நிலவி Ritual</a>
-              </li>
-              <li>
-                <a href="/#gallery" onClick={(e) => handleNav(e, '/#gallery')}>Portfolio &amp; Gallery</a>
-              </li>
-              <li>
-                <a href="/contact" onClick={(e) => handleNav(e, '/contact')}>Contact &amp; Location</a>
-              </li>
-              <li>
-                <a href="/book-appointment" onClick={(e) => handleNav(e, '/book-appointment')}>Book Appointment</a>
-              </li>
+          <nav className="nv-footer-col" aria-label="Footer navigation">
+            <h2 className="nv-footer-title">Explore</h2>
+            <ul>
+              <li><a href="/" onClick={(e) => go(e, '/')}>Home</a></li>
+              <li><a href="/#about" onClick={(e) => go(e, '/#about')}>About Us</a></li>
+              <li><a href="/services" onClick={(e) => go(e, '/services')}>Services</a></li>
+              <li><a href="/workshops" onClick={(e) => go(e, '/workshops')}>Workshops &amp; Training</a></li>
+              <li><a href="/contact" onClick={(e) => go(e, '/contact')}>Contact</a></li>
+              <li><a href="/book-appointment" onClick={(e) => go(e, '/book-appointment')}>Book Appointment</a></li>
             </ul>
-          </div>
+          </nav>
 
-          {/* Column 3: Treatment Menu Highlights */}
-          <div className="footer-nav-col">
-            <h5 className="footer-col-title">Treatments</h5>
-            <ul className="footer-links-list">
-              <li>
-                <a href="/services" onClick={(e) => handleNav(e, '/services')}>Signature Facials</a>
-              </li>
-              <li>
-                <a href="/services" onClick={(e) => handleNav(e, '/services')}>Hydra Glow Revival</a>
-              </li>
-              <li>
-                <a href="/services" onClick={(e) => handleNav(e, '/services')}>Hair Spa &amp; Keratin</a>
-              </li>
-              <li>
-                <a href="/services" onClick={(e) => handleNav(e, '/services')}>Luxury Gel Manicure</a>
-              </li>
-              <li>
-                <a href="/services" onClick={(e) => handleNav(e, '/services')}>Bespoke Bridal Makeup</a>
-              </li>
-              <li>
-                <a href="/services" onClick={(e) => handleNav(e, '/services')}>Wellness &amp; Waxing</a>
-              </li>
+          <nav className="nv-footer-col" aria-label="Service categories">
+            <h2 className="nv-footer-title">Services</h2>
+            <ul>
+              {cats.length > 0 ? cats.map((c) => (
+                <li key={c.id}>
+                  <a href={`/services?category=${encodeURIComponent(c.id)}`} onClick={(e) => go(e, `/services?category=${encodeURIComponent(c.id)}`)}>
+                    {c.name}
+                  </a>
+                </li>
+              )) : (
+                <li><a href="/services" onClick={(e) => go(e, '/services')}>View all services</a></li>
+              )}
             </ul>
-          </div>
+          </nav>
 
-          {/* Column 4: Contact & Hours */}
-          <div className="footer-contact-col">
-            <h5 className="footer-col-title">Studio &amp; Hours</h5>
-            <div className="footer-contact-info">
-              <div className="footer-info-row">
-                <MapPin size={15} className="info-icon" />
-                <span>12, Lakeview Street, Tambaram, Chennai 600045</span>
-              </div>
-              <div className="footer-info-row">
-                <Phone size={15} className="info-icon" />
-                <span>+91 63836 43060</span>
-              </div>
-              <div className="footer-info-row">
-                <Mail size={15} className="info-icon" />
-                <span>hello@nilavistudio.com</span>
-              </div>
-              <div className="footer-info-row">
-                <Clock size={15} className="info-icon" />
-                <span>Tue – Sun: 9:30 AM – 7:30 PM (Mon Closed)</span>
-              </div>
-            </div>
+          <div className="nv-footer-col">
+            <h2 className="nv-footer-title">Visit</h2>
+            <ul className="nv-footer-contact">
+              <li><MapPin size={16} /><a href={mapsUrl} target="_blank" rel="noopener noreferrer">{STUDIO.address}</a></li>
+              <li><Phone size={16} /><a href={`tel:${tel}`}>{STUDIO.phoneDisplay}</a></li>
+              {STUDIO.email && <li><Mail size={16} /><a href={`mailto:${STUDIO.email}`}>{STUDIO.email}</a></li>}
+              <li><Clock size={16} /><span>{STUDIO.hours}</span></li>
+            </ul>
           </div>
         </div>
 
-        {/* Oversized gilt wordmark */}
-        <div className="footer-wordmark" aria-hidden="true">{logoText}</div>
-
-        {/* Footer Bottom Bar */}
-        <div className="footer-bottom-bar">
-          <div className="footer-copyright">
-            <span>© {new Date().getFullYear()} நிலவி Aesthetics &amp; Beauty Studio. All rights reserved.</span>
-          </div>
-
-          <div className="footer-social-links">
-            <a href="https://instagram.com" target="_blank" rel="noopener noreferrer">
-              <span>Instagram</span>
-              <ArrowUpRight size={12} />
-            </a>
-            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer">
-              <span>Facebook</span>
-              <ArrowUpRight size={12} />
-            </a>
-            <a href="https://youtube.com" target="_blank" rel="noopener noreferrer">
-              <span>YouTube</span>
-              <ArrowUpRight size={12} />
-            </a>
-          </div>
+        <div className="nv-footer-bottom">
+          <span>© {new Date().getFullYear()} {STUDIO.legalName}. All rights reserved.</span>
+          <a href={mapsUrl} target="_blank" rel="noopener noreferrer">
+            Get directions <ArrowUpRight size={13} />
+          </a>
         </div>
       </div>
     </footer>

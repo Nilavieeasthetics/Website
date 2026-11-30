@@ -22,6 +22,7 @@ import servicesRouter from './routes/services.js';
 import reviewsRouter from './routes/reviews.js';
 import crmRouter from './routes/crm.js';
 import settingsRouter from './routes/settings.js';
+import workshopsRouter from './routes/workshops.js';
 
 const app = express();
 
@@ -102,6 +103,7 @@ app.use('/api/services', servicesRouter);
 app.use('/api/reviews', reviewsRouter);
 app.use('/api/crm', crmRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/workshops', workshopsRouter);
 
 // 404 handler for API routes
 app.use('/api', (req, res) => {

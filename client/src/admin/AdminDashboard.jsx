@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Users,
   Scissors,
+  GraduationCap,
   Image as ImageIcon,
   Star,
   MessageSquare,
@@ -68,6 +69,7 @@ import { adminFetch } from '../lib/api';
 import { bookingTemplates, clientGreetingMessage, leadFollowUpMessage, openWhatsApp, waLink } from '../lib/whatsapp';
 import DashboardOverview from './DashboardOverview';
 import CustomerProfile from './CustomerProfile';
+import WorkshopsAdmin from './WorkshopsAdmin';
 
 // Today's date in the browser's timezone (toISOString() would give the UTC date)
 const todayLocal = () => {
@@ -635,6 +637,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
 
   // Topbar dropdown states
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [newWorkshopRegs, setNewWorkshopRegs] = useState(0);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
   // CRM State
@@ -888,6 +891,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         adminFetch('/api/settings').then(r => r.json()).catch(() => ({}))
       ]);
 
+      adminFetch('/api/workshops/admin/registrations?status=new').then(r => r.json()).then(r => { if (typeof r?.newCount === 'number') setNewWorkshopRegs(r.newCount); }).catch(() => {});
       if (resStats?.data) setStats(resStats.data);
       if (resBookings?.data) setBookings(resBookings.data);
       if (resInquiries?.data) setInquiries(resInquiries.data);
@@ -1002,7 +1006,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       const tabParam = params.get('tab');
       const idParam = params.get('id');
 
-      if (tabParam && ['overview', 'leads', 'bookings', 'customers', 'services', 'media', 'reviews'].includes(tabParam)) {
+      if (tabParam && ['overview', 'leads', 'bookings', 'customers', 'services', 'workshops', 'media', 'reviews'].includes(tabParam)) {
         setActiveTab(tabParam);
       }
       if (idParam) {
@@ -2521,6 +2525,16 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           </button>
 
           <button
+            className={`pro-nav-item ${activeTab === 'workshops' ? 'active' : ''}`}
+            onClick={() => switchTab('workshops')}
+            title={isSidebarCollapsed ? 'Workshops & Training' : undefined}
+          >
+            <span className="pro-nav-icon"><GraduationCap size={18} /></span>
+            {!isSidebarCollapsed && <span className="pro-nav-label">Workshops</span>}
+            {newWorkshopRegs > 0 && <span className="wsa-nav-badge" aria-label={`${newWorkshopRegs} new workshop registrations`}>{newWorkshopRegs}</span>}
+          </button>
+
+          <button
             className={`pro-nav-item ${activeTab === 'media' ? 'active' : ''}`}
             onClick={() => switchTab('media')}
             title={isSidebarCollapsed ? 'Site Logo & Media' : undefined}
@@ -2631,6 +2645,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
 
           <div className="pro-topbar-right">
             {/* Quick Action Button */}
+            {activeTab !== 'workshops' && (
             <button className="pro-btn pro-btn-primary pro-btn-sm" onClick={handlePrimaryQuickAction}>
               <Plus size={14} />
               <span>
@@ -2641,6 +2656,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                  activeTab === 'reviews' ? 'Add Review' : 'Save Changes'}
               </span>
             </button>
+            )}
 
             {/* Notification Bell with Unread Badge & Popover */}
             <div style={{ position: 'relative' }}>
@@ -2654,7 +2670,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 aria-label="Notifications"
               >
                 <Bell size={17} />
-                {(stats.pendingBookings > 0 || stats.newInquiries > 0) && (
+                {(stats.pendingBookings > 0 || stats.newInquiries > 0 || newWorkshopRegs > 0) && (
                   <span className="pro-badge-dot"></span>
                 )}
               </button>
@@ -2681,6 +2697,18 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                         <div>
                           <b>{stats.pendingBookings} Appointments Pending</b>
                           <span>Review and confirm client slot reservations</span>
+                        </div>
+                      </div>
+                    )}
+                    {newWorkshopRegs > 0 && (
+                      <div
+                        className="pro-popover-item"
+                        onClick={() => { switchTab('workshops'); setNotificationsOpen(false); }}
+                      >
+                        <GraduationCap size={16} style={{ color: 'var(--adm-primary)', flexShrink: 0, marginTop: 2 }} />
+                        <div>
+                          <b>{newWorkshopRegs} New Workshop Registration{newWorkshopRegs === 1 ? '' : 's'}</b>
+                          <span>Contact participants on WhatsApp and confirm their place</span>
                         </div>
                       </div>
                     )}
@@ -2772,6 +2800,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 {activeTab === 'bookings' && 'Appointments & Calendar'}
                 {activeTab === 'customers' && 'Client Directory & Records'}
                 {activeTab === 'services' && 'Treatment Menu & Pricing'}
+                {activeTab === 'workshops' && 'Workshops & Registrations'}
                 {activeTab === 'media' && 'Site Branding & Media'}
                 {activeTab === 'reviews' && 'Client Testimonials'}
               </h2>
@@ -2781,6 +2810,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 {activeTab === 'bookings' && 'Manage appointment reservations, confirmation workflows, and client rescheduling.'}
                 {activeTab === 'customers' && 'Client relationship records, visit frequencies, and lifetime value tracking.'}
                 {activeTab === 'services' && 'Curate salon service categories, treatment timings, and pricing tiers.'}
+                {activeTab === 'workshops' && 'Create workshops, manage registrations and contact participants on WhatsApp.'}
                 {activeTab === 'media' && 'Update the customer-facing website logo, hero banners, and gallery showcases in real time.'}
                 {activeTab === 'reviews' && 'Manage customer ratings and spotlight client reviews on the homepage.'}
               </p>
@@ -4439,6 +4469,8 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           )}
 
           {/* TAB 7: REVIEWS & TESTIMONIALS */}
+          {activeTab === 'workshops' && <WorkshopsAdmin onCountChange={setNewWorkshopRegs} />}
+
           {activeTab === 'reviews' && (
             <div className="pro-table-container">
               <div className="pro-table-toolbar">

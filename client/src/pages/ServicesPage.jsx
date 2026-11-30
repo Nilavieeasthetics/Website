@@ -1,375 +1,305 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { Search, Calendar, ArrowLeft, Clock, CheckCircle2, ChevronDown } from 'lucide-react';
+import ServiceCard from '../components/ServiceCard';
+import Reveal from '../components/Reveal';
 import WhatsAppIcon from '../components/WhatsAppIcon';
-import { serviceEnquiryMessage, waLink } from '../lib/whatsapp';
-import {
-  Sparkles,
-  Clock,
-  IndianRupee,
-  ChevronDown,
-  ChevronUp,
-  ArrowRight,
-  Calendar,
-  CheckCircle2,
-  Filter
-} from 'lucide-react';
+import useServices, { formatPrice } from '../lib/useServices';
+import { serviceEnquiryMessage, generalEnquiryMessage, waLink } from '../lib/whatsapp';
+import { STUDIO, WHATSAPP_NUMBER } from '../lib/studio';
+import { setPageMeta } from '../lib/seo';
 
-export default function ServicesPage({ onNavigate, servicesImages = {}, serviceCategories: propServiceCategories = [], defaultSelectedCategory = 'all', whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER || '916383643060' }) {
-  const [selectedCategory, setSelectedCategory] = useState(defaultSelectedCategory);
-  const [expandedServiceId, setExpandedServiceId] = useState(null);
-  const [servicesData, setServicesData] = useState(() => {
-    try {
-      const cached = localStorage.getItem('nilavi_services_data');
-      return cached ? JSON.parse(cached) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [loading, setLoading] = useState(() => {
-    try {
-      return !localStorage.getItem('nilavi_services_data');
-    } catch {
-      return true;
-    }
-  });
-  const [categoriesList, setCategoriesList] = useState(
-    Array.isArray(propServiceCategories) ? propServiceCategories : []
+const norm = (v) => String(v || '').toLowerCase().trim();
+
+export default function ServicesPage({
+  onNavigate,
+  currentPath = '/services',
+  servicesImages = {},
+  serviceCategories = [],
+  whatsappNumber = WHATSAPP_NUMBER
+}) {
+  const { services, loading, error } = useServices(serviceCategories, servicesImages);
+  const detailId = currentPath.startsWith('/services/') ? decodeURIComponent(currentPath.split('/')[2] || '') : '';
+
+  if (detailId) {
+    return (
+      <ServiceDetail
+        service={services.find((s) => s.id === detailId)}
+        related={services}
+        loading={loading}
+        onNavigate={onNavigate}
+        whatsappNumber={whatsappNumber}
+      />
+    );
+  }
+  return (
+    <ServiceList
+      services={services}
+      loading={loading}
+      error={error}
+      categories={serviceCategories}
+      onNavigate={onNavigate}
+      whatsappNumber={whatsappNumber}
+    />
   );
+}
 
-  // Sync / fetch database categories
+function ServiceList({ services, loading, error, categories, onNavigate, whatsappNumber }) {
+  const initialCat = useMemo(() => new URLSearchParams(window.location.search).get('category') || 'all', []);
+  const [category, setCategory] = useState(initialCat);
+  const [query, setQuery] = useState('');
+
   useEffect(() => {
-    if (Array.isArray(propServiceCategories) && propServiceCategories.length > 0) {
-      setCategoriesList(propServiceCategories);
-    } else {
-      fetch('/api/settings')
-        .then(r => r.json())
-        .then(res => {
-          if (res.success && Array.isArray(res.data?.serviceCategories)) {
-            setCategoriesList(res.data.serviceCategories);
-          }
-        })
-        .catch(() => {});
-    }
-  }, [propServiceCategories]);
-
-  // Dynamic services from database
-  useEffect(() => {
-    fetch('/api/services')
-      .then(r => r.json())
-      .then(res => {
-        if (res.success && Array.isArray(res.data)) {
-          const mapped = res.data.map(apiSvc => {
-            const catObj = (categoriesList || []).find(
-              c => c.id === apiSvc.category ||
-                   c.id?.toLowerCase() === (apiSvc.category || '').toLowerCase() ||
-                   c.name?.toLowerCase() === (apiSvc.category || '').toLowerCase()
-            );
-
-            const catImage = catObj?.image ||
-                             servicesImages[apiSvc.category] ||
-                             servicesImages[(apiSvc.category || '').toLowerCase()] ||
-                             '/nilavi-gold-brand.png';
-
-            const resolvedImage = apiSvc.image || catImage;
-
-            return {
-              ...apiSvc,
-              categoryName: catObj ? catObj.name : (apiSvc.category || 'Treatment'),
-              image: resolvedImage,
-              benefits: apiSvc.benefits || [
-                'Expert consultation with a certified studio aesthetician',
-                'Customized formulation based on skin/hair analysis',
-                'Premium hypoallergenic salon-grade products',
-                'Dedicated aftercare recommendations'
-              ],
-              shortDesc: apiSvc.description || 'Gentle, personalized treatment planned around your goals.'
-            };
-          });
-          setServicesData(mapped);
-          try {
-            localStorage.setItem('nilavi_services_data', JSON.stringify(mapped));
-          } catch {}
-        } else {
-          setServicesData([]);
-        }
-      })
-      .catch(() => {
-        setServicesData([]);
-      })
-      .finally(() => setLoading(false));
-  }, [categoriesList, servicesImages]);
-
-  // STRICTLY database stored categories only — no synthetic, discovered, or mock categories
-  const categories = useMemo(() => {
-    const list = (Array.isArray(categoriesList) && categoriesList.length > 0)
-      ? categoriesList.map(c => ({ id: c.id, label: c.name }))
-      : [];
-
-    return [
-      { id: 'all', label: 'All Treatments' },
-      ...list
-    ];
-  }, [categoriesList]);
-
-  const validCategoryIds = useMemo(() => {
-    const set = new Set();
-    (categoriesList || []).forEach(c => {
-      if (c.id) set.add(c.id.toLowerCase().trim());
-      if (c.name) set.add(c.name.toLowerCase().trim());
+    setPageMeta({
+      title: 'Services | Nilavee Aesthetics & Beauty Studio, Coimbatore',
+      description: 'Explore facials, skin care, hair care and beauty treatments at Nilavee in Periyanaickenpalayam, Coimbatore.'
     });
-    return set;
-  }, [categoriesList]);
+  }, []);
 
-  const filteredServices = useMemo(() => {
-    return servicesData.filter(s => {
-      const sCat = (s.category || '').toLowerCase().trim();
-      // If we have categories defined in DB, only show services belonging to valid categories
-      if (validCategoryIds.size > 0 && !validCategoryIds.has(sCat)) {
-        return false;
-      }
-      if (selectedCategory === 'all') return true;
-      const filterKey = selectedCategory.toLowerCase().trim();
-      const catObj = categories.find(c => c.id?.toLowerCase() === filterKey || c.label?.toLowerCase() === filterKey);
-      return sCat === filterKey || (catObj && (sCat === catObj.id?.toLowerCase() || sCat === catObj.label?.toLowerCase()));
+  const tabs = useMemo(() => {
+    const present = new Set(services.map((s) => norm(s.categoryId)));
+    const list = (Array.isArray(categories) ? categories : []).filter((c) => present.has(norm(c.id)));
+    return [{ id: 'all', name: 'All' }, ...list];
+  }, [categories, services]);
+
+  const visible = useMemo(() => {
+    const q = norm(query);
+    return services.filter((s) => {
+      if (category !== 'all' && norm(s.categoryId) !== norm(category)) return false;
+      if (!q) return true;
+      return norm(s.name).includes(q) || norm(s.description).includes(q) || norm(s.categoryName).includes(q);
     });
-  }, [servicesData, selectedCategory, categories, validCategoryIds]);
-
-  const toggleAccordion = (id) => {
-    setExpandedServiceId(prev => (prev === id ? null : id));
-  };
-
-  const handleBookService = (serviceId) => {
-    if (onNavigate) {
-      onNavigate(`/book-appointment?service=${serviceId}`);
-    } else {
-      window.location.href = `/book-appointment?service=${serviceId}`;
-    }
-  };
-
-  const fmtCurrency = (n) => `₹${(n || 0).toLocaleString('en-IN')}`;
+  }, [services, category, query]);
 
   return (
-    <div className="services-page-wrap">
-      {/* Editorial Page Hero */}
-      <section className="page-hero">
-        <div className="wrap">
-          <nav className="page-breadcrumb" aria-label="Breadcrumb">
-            <button className="breadcrumb-link" onClick={() => onNavigate('/')}>Home</button>
-            <span className="breadcrumb-sep">/</span>
-            <span className="breadcrumb-current">Services Menu</span>
-          </nav>
+    <div className="nv-page">
+      <section className="nv-page-hero">
+        <div className="nv-wrap">
+          <span className="nv-eyebrow">Services</span>
+          <h1 className="nv-page-title">Explore Our <em>Services</em></h1>
+          <p className="nv-page-lead">Discover treatments designed around your beauty, skin and wellness needs.</p>
 
-          <span className="page-eyebrow">Studio Treatment Catalog</span>
-          <h1 className="page-title">
-            What we do, and <em>what it costs.</em>
-          </h1>
-          <p className="page-lead">
-            Every treatment at நிலவி begins with an unhurried consultation to examine your skin, hair, and personal goals. All pricing is transparent with no hidden add-ons.
-          </p>
-
-          {/* Category Filter Pills */}
-          <div className="category-filters-strip" role="tablist" aria-label="Filter treatments by category">
-            {categories.map(cat => (
-              <button
-                key={cat.id}
-                role="tab"
-                aria-selected={selectedCategory === cat.id}
-                className={`category-pill ${selectedCategory === cat.id ? 'active' : ''}`}
-                onClick={() => setSelectedCategory(cat.id)}
-              >
-                <span>{cat.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Main Services Section - PRESERVED VERTICAL ACCORDION */}
-      <section className="services-accordion-section">
-        <div className="wrap">
-          <div className="services-catalog-header">
-            <div>
-              <span className="catalog-count-label">
-                Showing {filteredServices.length} {filteredServices.length === 1 ? 'treatment' : 'treatments'}
-              </span>
-              <p className="catalog-note">Click any treatment to expand full protocol, benefits, and timing.</p>
-            </div>
-            <button
-              className="btn btn-gold"
-              onClick={() => onNavigate('/book-appointment')}
-            >
-              <Calendar size={15} strokeWidth={1.8} />
-              <span>Book an Appointment</span>
-            </button>
-          </div>
-
-          {/* Vertical Accordion List */}
-          <div className="vertical-accordion-container" role="region" aria-label="Treatments accordion">
-            {filteredServices.map(svc => {
-                const isExpanded = expandedServiceId === svc.id;
-                return (
-                  <div
-                    key={svc.id}
-                    className={`vertical-accordion-item ${isExpanded ? 'is-expanded' : ''}`}
-                  >
-                    {/* Collapsed Header / Accordion Trigger */}
-                    <button
-                      className="accordion-header-btn"
-                      onClick={() => toggleAccordion(svc.id)}
-                      aria-expanded={isExpanded}
-                      aria-controls={`svc-details-${svc.id}`}
-                    >
-                      <div className="accordion-title-group">
-                        <span className="accordion-category-badge">{svc.categoryName || svc.category}</span>
-                        <h3 className="accordion-service-name">{svc.name}</h3>
-                      </div>
-
-                      <div className="accordion-meta-group">
-                        <div className="accordion-timing">
-                          <Clock size={14} />
-                          <span>{svc.dur}</span>
-                        </div>
-                        <div className="accordion-price">
-                          <small>starting at</small>
-                          <b>{fmtCurrency(svc.price)}</b>
-                        </div>
-                        <div className="accordion-chevron-icon" aria-hidden="true">
-                          {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                        </div>
-                      </div>
-                    </button>
-
-                    {/* Expanded Accordion Body */}
-                    {isExpanded && (
-                      <div className="accordion-expanded-body" id={`svc-details-${svc.id}`}>
-                        <div className="expanded-grid">
-                          {/* Service Photo */}
-                          <div className="expanded-image-wrap">
-                            <img
-                              src={
-                                svc.image ||
-                                (serviceCategories || []).find(
-                                  c => c.id === svc.category ||
-                                       c.id?.toLowerCase() === (svc.category || '').toLowerCase() ||
-                                       c.name?.toLowerCase() === (svc.category || '').toLowerCase()
-                                )?.image ||
-                                servicesImages[svc.category] ||
-                                servicesImages[(svc.category || '').toLowerCase()] ||
-                                '/nilavi-gold-brand.png'
-                              }
-                              alt={svc.name}
-                              className="expanded-photo"
-                              loading="lazy"
-                            />
-                          <div className="expanded-image-badge">
-                            <Sparkles size={13} />
-                            <span>Certified Aesthetician Session</span>
-                          </div>
-                        </div>
-
-                        {/* Service Description & Benefits */}
-                        <div className="expanded-details-content">
-                          <p className="expanded-description">{svc.shortDesc}</p>
-
-                          {svc.idealFor && (
-                            <div className="expanded-ideal-for">
-                              <b>Recommended for:</b>
-                              <span>{svc.idealFor}</span>
-                            </div>
-                          )}
-
-                          {svc.benefits && svc.benefits.length > 0 && (
-                            <div className="expanded-benefits-block">
-                              <h4>Treatment Steps &amp; Protocol:</h4>
-                              <ul className="expanded-benefits-list">
-                                {svc.benefits.map((b, i) => (
-                                  <li key={i}>
-                                    <CheckCircle2 size={15} className="benefit-icon" />
-                                    <span>{b}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-
-                          {/* Action Footer */}
-                          <div className="expanded-actions-row">
-                            <div className="price-tag-block">
-                              <small>Confirmed starting fee</small>
-                              <b className="price-display">{fmtCurrency(svc.price)}</b>
-                              <span className="timing-display">({svc.dur})</span>
-                            </div>
-
-                            <div className="expanded-cta-group">
-                              <a
-                                className="btn btn-wa-subtle"
-                                href={waLink(whatsappNumber, serviceEnquiryMessage(svc))}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                <WhatsAppIcon size={16} strokeWidth={1.8} />
-                                <span>Ask on WhatsApp</span>
-                              </a>
-                              <button
-                                className="btn btn-gold"
-                                onClick={() => handleBookService(svc.id)}
-                              >
-                                <span>Book this treatment</span>
-                                <ArrowRight size={15} />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {filteredServices.length === 0 && (
-              <div className="services-empty-state">
-                <Sparkles size={28} />
-                <p>No treatments found in this category.</p>
+          <div className="nv-toolbar">
+            <div className="nv-tabs" role="tablist" aria-label="Filter by category">
+              {tabs.map((t) => (
                 <button
-                  className="btn btn-secondary"
-                  onClick={() => setSelectedCategory('all')}
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={category === t.id}
+                  className={`nv-tab ${category === t.id ? 'is-active' : ''}`}
+                  onClick={() => setCategory(t.id)}
                 >
-                  View All Treatments
+                  {t.name}
                 </button>
-              </div>
-            )}
+              ))}
+            </div>
+            <label className="nv-search">
+              <Search size={17} aria-hidden="true" />
+              <span className="nv-sr">Search services</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search services"
+              />
+            </label>
           </div>
         </div>
       </section>
 
-      {/* Booking CTA Banner */}
-      <section className="services-cta-banner">
-        <div className="wrap">
-          <div className="services-cta-card">
-            <div className="cta-content">
-              <h2>Need guidance choosing the right treatment?</h2>
-              <p>
-                Visit us for a complimentary 10-minute skin or hair assessment. Our specialists will analyze your condition and recommend an ideal regimen.
-              </p>
+      <section className="nv-section nv-section-tight">
+        <div className="nv-wrap">
+          {loading && services.length === 0 ? (
+            <div className="nv-grid" aria-busy="true">
+              {[0, 1, 2].map((i) => <div key={i} className="nv-card nv-skeleton" />)}
             </div>
-            <div className="cta-actions">
-              <button
-                className="btn btn-gold"
-                onClick={() => onNavigate('/book-appointment')}
-              >
-                Schedule Consultation
-              </button>
-              <button
-                className="btn btn-outline-light"
-                onClick={() => onNavigate('/contact')}
-              >
-                Inquire via Message
+          ) : error && services.length === 0 ? (
+            <div className="nv-empty">
+              <p>We couldn't load the services just now. Please refresh, or message us on WhatsApp.</p>
+              <a className="nv-btn nv-btn-outline" href={waLink(whatsappNumber, generalEnquiryMessage())} target="_blank" rel="noopener noreferrer">
+                <WhatsAppIcon size={16} /><span>WhatsApp Us</span>
+              </a>
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="nv-empty">
+              <p>No services match your search.</p>
+              <button type="button" className="nv-btn nv-btn-outline" onClick={() => { setQuery(''); setCategory('all'); }}>
+                Clear filters
               </button>
             </div>
-          </div>
+          ) : (
+            <>
+              <p className="nv-count" aria-live="polite">{visible.length} {visible.length === 1 ? 'service' : 'services'}</p>
+              <div className="nv-grid">
+                {visible.map((s, i) => (
+                  <ServiceCard key={s.id} service={s} onNavigate={onNavigate} delay={(i % 3) * 80} cta="View Details" />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </section>
     </div>
   );
 }
 
+function ServiceDetail({ service, related, loading, onNavigate, whatsappNumber }) {
+  useEffect(() => {
+    if (service) {
+      setPageMeta({
+        title: `${service.name} in Coimbatore | Nilavee`,
+        description: (service.description || `${service.name} at Nilavee Aesthetics & Beauty Studio, ${STUDIO.locality}, ${STUDIO.city}.`).slice(0, 155),
+        image: service.imageUrl,
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: service.name,
+          description: service.description || undefined,
+          image: service.imageUrl || undefined,
+          areaServed: STUDIO.city,
+          provider: { '@type': 'BeautySalon', name: STUDIO.legalName, address: { '@type': 'PostalAddress', addressLocality: STUDIO.locality, addressRegion: STUDIO.region, addressCountry: STUDIO.country } },
+          offers: service.price > 0 ? { '@type': 'Offer', priceCurrency: 'INR', price: service.price } : undefined
+        }
+      });
+    }
+  }, [service]);
+
+  const [openFaq, setOpenFaq] = useState(0);
+  const go = (e, path) => { e.preventDefault(); onNavigate ? onNavigate(path) : (window.location.href = path); };
+
+  if (!service) {
+    return (
+      <div className="nv-page">
+        <section className="nv-section">
+          <div className="nv-wrap nv-empty">
+            <p>{loading ? 'Loading service…' : 'We couldn’t find that service.'}</p>
+            {!loading && (
+              <a href="/services" className="nv-btn nv-btn-outline" onClick={(e) => go(e, '/services')}>
+                <ArrowLeft size={16} /><span>All services</span>
+              </a>
+            )}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // Optional, admin-managed content: shown only when it exists.
+  const benefits = Array.isArray(service.benefits) ? service.benefits.filter(Boolean) : [];
+  const steps = Array.isArray(service.steps) ? service.steps.filter(Boolean) : [];
+  const faqs = Array.isArray(service.faqs) ? service.faqs.filter((f) => f && f.q && f.a) : [];
+  const idealFor = service.idealFor || '';
+  const more = related.filter((s) => s.id !== service.id && s.categoryId === service.categoryId).slice(0, 3);
+  const bookHref = `/book-appointment?service=${encodeURIComponent(service.id)}`;
+  const wa = waLink(whatsappNumber, serviceEnquiryMessage(service));
+
+  return (
+    <div className="nv-page">
+      <section className="nv-detail-hero">
+        <div className="nv-wrap nv-detail-grid">
+          <div className="nv-detail-copy">
+            <a href="/services" className="nv-back" onClick={(e) => go(e, '/services')}>
+              <ArrowLeft size={15} /> All services
+            </a>
+            <span className="nv-eyebrow">{service.categoryName}</span>
+            <h1 className="nv-page-title">{service.name}</h1>
+            {service.description && <p className="nv-page-lead">{service.description}</p>}
+            <dl className="nv-facts">
+              {service.price > 0 && (<div><dt>From</dt><dd>{formatPrice(service.price)}</dd></div>)}
+              {service.dur && (<div><dt>Duration</dt><dd><Clock size={14} /> {service.dur}</dd></div>)}
+            </dl>
+            <div className="nv-hero-actions">
+              <a href={bookHref} className="nv-btn nv-btn-primary" onClick={(e) => go(e, bookHref)}>
+                <Calendar size={16} /><span>Book This Service</span>
+              </a>
+              <a href={wa} target="_blank" rel="noopener noreferrer" className="nv-btn nv-btn-outline">
+                <WhatsAppIcon size={17} /><span>WhatsApp Enquiry</span>
+              </a>
+            </div>
+          </div>
+          <div className="nv-detail-media">
+            {service.imageUrl ? (
+              <img src={service.imageUrl} alt={service.name} decoding="async" fetchpriority="high" />
+            ) : (
+              <div className="nv-hero-placeholder"><img src="/nilavi-gold-brand.png" alt="" /></div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {(benefits.length > 0 || steps.length > 0 || idealFor) && (
+        <section className="nv-section">
+          <div className="nv-wrap nv-detail-sections">
+            {benefits.length > 0 && (
+              <Reveal>
+                <h2 className="nv-h3">Benefits</h2>
+                <ul className="nv-checks">
+                  {benefits.map((b, i) => <li key={i}><CheckCircle2 size={18} strokeWidth={1.5} /><span>{b}</span></li>)}
+                </ul>
+              </Reveal>
+            )}
+            {steps.length > 0 && (
+              <Reveal delay={80}>
+                <h2 className="nv-h3">The treatment</h2>
+                <ol className="nv-steps">
+                  {steps.map((s, i) => <li key={i}>{s}</li>)}
+                </ol>
+              </Reveal>
+            )}
+            {idealFor && (
+              <Reveal delay={160}>
+                <h2 className="nv-h3">Who is it for?</h2>
+                <p>{idealFor}</p>
+              </Reveal>
+            )}
+          </div>
+        </section>
+      )}
+
+      {faqs.length > 0 && (
+        <section className="nv-section nv-section-blush">
+          <div className="nv-wrap nv-narrow">
+            <h2 className="nv-h2 nv-center">Frequently asked <em>questions</em></h2>
+            <div className="nv-faqs">
+              {faqs.map((f, i) => (
+                <div key={i} className={`nv-faq ${openFaq === i ? 'is-open' : ''}`}>
+                  <button type="button" aria-expanded={openFaq === i} onClick={() => setOpenFaq(openFaq === i ? -1 : i)}>
+                    <span>{f.q}</span><ChevronDown size={18} />
+                  </button>
+                  {openFaq === i && <p>{f.a}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="nv-section nv-cta-wrap">
+        <div className="nv-wrap">
+          <div className="nv-cta">
+            <h2 className="nv-h2 nv-h2-light">Book <em>{service.name}</em></h2>
+            <div className="nv-cta-actions">
+              <a href={bookHref} className="nv-btn nv-btn-gold" onClick={(e) => go(e, bookHref)}>
+                <Calendar size={16} /><span>Book This Treatment</span>
+              </a>
+              <a href={wa} target="_blank" rel="noopener noreferrer" className="nv-btn nv-btn-ghost-light">
+                <WhatsAppIcon size={17} /><span>WhatsApp Enquiry</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {more.length > 0 && (
+        <section className="nv-section">
+          <div className="nv-wrap">
+            <h2 className="nv-h2">More in {service.categoryName}</h2>
+            <div className="nv-grid">
+              {more.map((s) => <ServiceCard key={s.id} service={s} onNavigate={onNavigate} cta="View Details" />)}
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
