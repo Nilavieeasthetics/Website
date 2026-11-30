@@ -7,6 +7,14 @@ export default function Gallery({ galleryImages = [] }) {
 
   const tiles = Array.isArray(galleryImages) ? galleryImages : [];
 
+  const galleryCategories = useMemo(() => {
+    const set = new Set(['all']);
+    tiles.forEach(t => {
+      if (t.cat) set.add(t.cat.toLowerCase().trim());
+    });
+    return Array.from(set);
+  }, [tiles]);
+
   if (tiles.length === 0) {
     return null;
   }
@@ -20,14 +28,6 @@ export default function Gallery({ galleryImages = [] }) {
   const closeLightbox = () => {
     setLightboxIndex(null);
   };
-
-  const galleryCategories = useMemo(() => {
-    const set = new Set(['all']);
-    tiles.forEach(t => {
-      if (t.cat) set.add(t.cat.toLowerCase().trim());
-    });
-    return Array.from(set);
-  }, [tiles]);
 
   return (
     <section className="gallery" id="gallery">
