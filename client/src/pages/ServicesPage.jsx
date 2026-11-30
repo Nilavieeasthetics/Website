@@ -16,8 +16,21 @@ import {
 export default function ServicesPage({ onNavigate, servicesImages = {}, serviceCategories: propServiceCategories = [], defaultSelectedCategory = 'all', whatsappNumber = import.meta.env.VITE_WHATSAPP_NUMBER || '916383643060' }) {
   const [selectedCategory, setSelectedCategory] = useState(defaultSelectedCategory);
   const [expandedServiceId, setExpandedServiceId] = useState(null);
-  const [servicesData, setServicesData] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [servicesData, setServicesData] = useState(() => {
+    try {
+      const cached = localStorage.getItem('nilavi_services_data');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading, setLoading] = useState(() => {
+    try {
+      return !localStorage.getItem('nilavi_services_data');
+    } catch {
+      return true;
+    }
+  });
   const [categoriesList, setCategoriesList] = useState(
     Array.isArray(propServiceCategories) ? propServiceCategories : []
   );
@@ -72,6 +85,9 @@ export default function ServicesPage({ onNavigate, servicesImages = {}, serviceC
             };
           });
           setServicesData(mapped);
+          try {
+            localStorage.setItem('nilavi_services_data', JSON.stringify(mapped));
+          } catch {}
         } else {
           setServicesData([]);
         }

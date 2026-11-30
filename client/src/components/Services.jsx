@@ -1,19 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, Sparkles, Calendar, Clock } from 'lucide-react';
 
+const DEFAULT_STUDIO_CATEGORIES = [
+  { id: 'facial', name: 'Facial & Skin Care', description: 'Advanced hydra and brightening treatments for radiant, glowing skin.' },
+  { id: 'hair-services', name: 'Hair Artistry', description: 'Keratin smoothing, scalp care, and bespoke styling.' },
+  { id: 'makeup-services', name: 'Bridal & Makeup', description: 'High-definition bridal makeup and elegant event styling.' },
+  { id: 'saree-draping', name: 'Saree Draping', description: 'Artful traditional box folding and designer pleating.' },
+  { id: 'popular-aesthetic-treatments', name: 'Aesthetic Therapies', description: 'Targeted skin rejuvenation and gentle clinical therapies.' },
+  { id: 'body-care', name: 'Body Care & Wellness', description: 'Holistic botanical exfoliation and calming body treatments.' }
+];
+
 export default function Services({ onSelectService, onNavigate, servicesImages = {}, serviceCategories = [] }) {
-  const servicesList = (Array.isArray(serviceCategories) && serviceCategories.length > 0)
-    ? serviceCategories.map(cat => ({
-        id: cat.id,
-        name: cat.name,
-        short: cat.name,
-        image: cat.image || servicesImages[cat.id] || servicesImages[(cat.id || '').toLowerCase()] || '/nilavi-gold-brand.png',
-        desc: cat.description || `Specialized ${cat.name} treatments customized around your personal wellness goals.`,
-        pricePrefix: 'from',
-        price: '₹900',
-        timing: '45 min'
-      }))
-    : [];
+  const activeCategories = (Array.isArray(serviceCategories) && serviceCategories.length > 0)
+    ? serviceCategories
+    : DEFAULT_STUDIO_CATEGORIES;
+
+  const servicesList = activeCategories.map(cat => ({
+    id: cat.id,
+    name: cat.name,
+    short: cat.name,
+    image: cat.image || servicesImages[cat.id] || servicesImages[(cat.id || '').toLowerCase()] || '/nilavi-gold-brand.png',
+    desc: cat.description || `Specialized ${cat.name} treatments customized around your personal wellness goals.`,
+    pricePrefix: 'from',
+    price: '₹900',
+    timing: '45 min'
+  }));
 
   const [activeId, setActiveId] = useState(servicesList[0]?.id || '');
 

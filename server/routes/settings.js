@@ -95,14 +95,20 @@ const handleSaveSettings = async (req, res) => {
       }
     }
 
-    // Clean servicesImages from any internal mongoose keys
+    // Clean and upload servicesImages to Cloudinary if base64
     if (updates.servicesImages && typeof updates.servicesImages === 'object') {
       const cleanImgMap = {};
       const entries = updates.servicesImages instanceof Map
         ? Array.from(updates.servicesImages.entries())
         : Object.entries(updates.servicesImages);
       for (const [k, v] of entries) {
-        if (k && !k.startsWith('$')) cleanImgMap[k] = v;
+        if (k && !k.startsWith('$')) {
+          if (typeof v === 'string' && v.startsWith('data:image/')) {
+            cleanImgMap[k] = await uploadToCloudinary(v, 'nilavi/categories');
+          } else {
+            cleanImgMap[k] = v;
+          }
+        }
       }
       updates.servicesImages = cleanImgMap;
     }

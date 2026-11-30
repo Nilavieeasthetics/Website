@@ -37,7 +37,14 @@ export default function BookingPage({
   serviceCategories: propServiceCategories = null,
   servicesImages: propServicesImages = {}
 }) {
-  const [services, setServices] = useState([]);
+  const [services, setServices] = useState(() => {
+    try {
+      const cached = localStorage.getItem('nilavi_services_data');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [siteCategories, setSiteCategories] = useState(
     Array.isArray(propServiceCategories) ? propServiceCategories : []

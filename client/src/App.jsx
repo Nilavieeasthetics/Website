@@ -90,6 +90,18 @@ export default function App() {
       }
     });
 
+    // Prefetch all services in background so Services and Booking pages load instantaneously
+    fetch('/api/services')
+      .then(r => r.json())
+      .then(res => {
+        if (res.success && Array.isArray(res.data)) {
+          try {
+            localStorage.setItem('nilavi_services_data', JSON.stringify(res.data));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+
     // Background verify admin session (non-blocking for customer view)
     verifyAdminSession().then(user => {
       if (!cancelled) {
