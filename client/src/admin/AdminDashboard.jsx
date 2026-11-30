@@ -79,8 +79,8 @@ const todayLocal = () => {
 function ImageDropzone({
   onImageSelected,
   label = 'Drag & drop image here, or click to browse',
-  hint = 'PNG, JPG, or WebP up to 5MB',
-  accept = 'image/png,image/jpeg,image/webp,image/svg+xml',
+  hint = 'SVG, PNG, JPG, or WebP up to 5MB',
+  accept = 'image/*,.svg,.png,.jpg,.jpeg,.webp,.gif,.ico',
   icon: Icon = Upload,
   minHeight = 110,
   compact = false,
@@ -116,8 +116,9 @@ function ImageDropzone({
 
   const processFile = (file) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      alert('Please upload a valid image file (PNG, JPG, SVG, WebP).');
+    const isImage = file.type.startsWith('image/') || /\.(svg|png|jpe?g|webp|gif|avif|ico)$/i.test(file.name || '');
+    if (!isImage) {
+      alert('Please upload a valid image file (SVG, PNG, JPG, WebP, GIF, ICO).');
       return;
     }
     const reader = new FileReader();
@@ -4168,8 +4169,8 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                         onImageSelected={(dataUrl) => setSiteSettings({ ...siteSettings, logoImageUrl: dataUrl })}
                         onRemove={() => setSiteSettings({ ...siteSettings, logoImageUrl: '' })}
                         label="Drag & drop Studio Brand Logo here, or click to browse"
-                        hint="PNG, SVG, JPG, or WebP • Transparent backgrounds recommended"
-                        accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                        hint="SVG, PNG, JPG, or WebP • Transparent backgrounds recommended"
+                        accept="image/*,.svg,.png,.jpg,.jpeg,.webp,.gif,.ico"
                         minHeight={120}
                         previewHeight={60}
                         previewWidth={100}
