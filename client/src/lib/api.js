@@ -61,7 +61,7 @@ export async function adminFetch(url, options = {}) {
 
 // Verify a signed-in Firebase user with the backend and persist the session token
 export async function loginWithFirebase(firebaseUser) {
-  const idToken = await firebaseUser.getIdToken();
+  const idToken = await firebaseUser.getIdToken(true);
   setAdminToken(idToken);
 
   const postLogin = () =>
@@ -99,6 +99,88 @@ export async function loginWithFirebase(firebaseUser) {
   }
 
   setAdminToken(data.token || idToken);
+  return data.user;
+}
+
+// Fallback email + password login against server/MongoDB (supports passwords updated via Email OTP)
+export async function loginWithPassword(email, password) {
+  let res;
+  try {
+    res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+  } catch {
+    throw new Error('Cannot reach the server. Check your connection and try again.');
+  }
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON error page */ }
+  if (!res.ok || !data.success || !data.user || !data.token) {
+    throw new Error(data.message || 'Invalid email or password.');
+  }
+  setAdminToken(data.token);
+  return data.user;
+}
+
+// Step 1 of Forgot Password: send a 6-digit OTP to the authorized admin email
+export async function sendPasswordResetOtp(email) {
+  let res;
+  try {
+    res = await fetch('/api/auth/forgot-password/send-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+  } catch {
+    throw new Error('Cannot reach the server. Check your connection and try again.');
+  }
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON error page */ }
+  if (!res.ok || !data.success) {
+    throw new Error(data.message || 'Could not send OTP. Please try again.');
+  }
+  return data;
+}
+
+// Step 2 of Forgot Password: verify 6-digit OTP first and return a one-time resetToken
+export async function verifyPasswordResetOtp(otp) {
+  let res;
+  try {
+    res = await fetch('/api/auth/forgot-password/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ otp })
+    });
+  } catch {
+    throw new Error('Cannot reach the server. Check your connection and try again.');
+  }
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON error page */ }
+  if (!res.ok || !data.success || !data.resetToken) {
+    throw new Error(data.message || 'Invalid verification code. Please try again.');
+  }
+  return data;
+}
+
+// Step 3 of Forgot Password: set new password using verified resetToken and sign in immediately
+export async function resetPasswordWithOtp({ resetToken, newPassword }) {
+  let res;
+  try {
+    res = await fetch('/api/auth/forgot-password/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resetToken, newPassword })
+    });
+  } catch {
+    throw new Error('Cannot reach the server. Check your connection and try again.');
+  }
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON error page */ }
+  if (!res.ok || !data.success || !data.token || !data.user) {
+    throw new Error(data.message || 'Could not update password.');
+  }
+  setAdminToken(data.token);
   return data.user;
 }
 

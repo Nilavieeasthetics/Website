@@ -10,6 +10,7 @@ dotenv.config({ path: path.join(__dirname, '..', '.env') });
 dotenv.config();
 
 let authInstance = null;
+let hasAdminCredential = false;
 
 async function initFirebaseAuth() {
   if (authInstance) return authInstance;
@@ -29,17 +30,20 @@ async function initFirebaseAuth() {
 
       if (serviceAccountRaw && serviceAccountRaw.trim().startsWith('{')) {
         const serviceAccount = JSON.parse(serviceAccountRaw);
+        hasAdminCredential = true;
         app = initializeApp({
           credential: cert(serviceAccount),
           projectId: process.env.FIREBASE_PROJECT_ID || serviceAccount.project_id || projectId
         });
       } else if (serviceAccountRaw && fs.existsSync(serviceAccountRaw)) {
         const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountRaw, 'utf8'));
+        hasAdminCredential = true;
         app = initializeApp({
           credential: cert(serviceAccount),
           projectId: process.env.FIREBASE_PROJECT_ID || serviceAccount.project_id || projectId
         });
       } else if (process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
+        hasAdminCredential = true;
         app = initializeApp({
           credential: cert({
             projectId,
@@ -77,4 +81,26 @@ export async function verifyFirebaseIdToken(idToken) {
   return await auth.verifyIdToken(idToken.trim());
 }
 
-export default { verifyFirebaseIdToken };
+/**
+ * Updates (or creates) a Firebase user's password when Firebase Admin service-account credentials are configured.
+ */
+export async function updateFirebaseUserPassword(email, newPassword) {
+  const auth = await initFirebaseAuth();
+  if (!auth || !hasAdminCredential) {
+    return { updated: false, reason: 'Firebase service account credentials are not configured.' };
+  }
+  try {
+    const existing = await auth.getUserByEmail(email);
+    await auth.updateUser(existing.uid, { password: newPassword });
+    return { updated: true, uid: existing.uid };
+  } catch (err) {
+    if (err.code === 'auth/user-not-found') {
+      const created = await auth.createUser({ email, password: newPassword, emailVerified: true });
+      return { updated: true, uid: created.uid };
+    }
+    console.warn('⚠️ Could not sync password to Firebase Auth:', err.message);
+    return { updated: false, reason: err.message };
+  }
+}
+
+export default { verifyFirebaseIdToken, updateFirebaseUserPassword };

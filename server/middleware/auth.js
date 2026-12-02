@@ -22,7 +22,7 @@ export const cookieOptions = () => ({
 export const jwtSecret = () => process.env.JWT_SECRETE || process.env.JWT_SECRET || '';
 
 export const getConfiguredAdminEmails = () =>
-  (process.env.ADMIN_EMAIL || 'nilavee@gmail.com,liftabit.co@gmail.com')
+  (process.env.ADMIN_EMAIL || 'nilavieeastheticisandbeautystu@gmail.com,nilavee@gmail.com,liftabit.co@gmail.com')
     .toLowerCase()
     .split(',')
     .map((e) => e.trim())

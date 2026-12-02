@@ -1,6 +1,8 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { UserModel } from '../models/user.js';
-import { verifyFirebaseIdToken } from '../config/firebase.js';
+import { verifyFirebaseIdToken, updateFirebaseUserPassword } from '../config/firebase.js';
+import { sendAdminOtpEmail } from '../utils/mailer.js';
 import {
   COOKIE_NAME,
   cookieOptions,
@@ -10,12 +12,38 @@ import {
 } from '../middleware/auth.js';
 
 const ALLOWED_ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN'];
+const OTP_TTL_MS = 10 * 60 * 1000;
+const RESET_TOKEN_TTL_MS = 10 * 60 * 1000;
+const OTP_COOLDOWN_MS = 30 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const OFFICIAL_ADMIN_EMAIL = (process.env.OFFICIAL_ADMIN_EMAIL || 'nilavieeastheticisandbeautystu@gmail.com')
+  .toLowerCase()
+  .trim();
+
+function hashSecretValue(scope, value) {
+  return crypto
+    .createHash('sha256')
+    .update(`${scope}:${String(value).trim()}`)
+    .digest('hex');
+}
+
+function hashOtp(email, otp) {
+  return hashSecretValue(String(email).toLowerCase().trim(), otp);
+}
+
+function safeEqualHex(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+}
 
 export const Login = async (req, res) => {
   try {
-    const bearerToken = readBearerToken(req);
-    const bodyToken = req.body?.idToken || req.body?.token;
-    const tokenToVerify = bearerToken || bodyToken;
+    const authHeader = req.headers.authorization || req.headers.Authorization || '';
+    const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const bodyToken = req.body?.idToken || req.body?.token || '';
+    const hasPasswordBody = Boolean(req.body?.email && req.body?.password);
+    // Never let an old session cookie shadow an explicit Firebase token or email+password login body
+    const tokenToVerify = bodyToken || headerToken || (hasPasswordBody ? '' : readBearerToken(req));
 
     let email = String(req.body?.email || '').toLowerCase().trim();
     let firebaseUid = null;
@@ -27,10 +55,20 @@ export const Login = async (req, res) => {
         email = String(decoded.email || email).toLowerCase().trim();
         firebaseUid = decoded.uid;
         displayName = decoded.name || '';
-      } catch {
+      } catch (verifyErr) {
+        const reason = String(verifyErr?.message || '');
+        console.error('[Login Firebase Verify Error]', verifyErr?.code || '', reason);
+        let clientMessage = 'Invalid or expired Firebase authentication token.';
+        if (reason.includes('incorrect "aud"') || reason.includes('audience')) {
+          clientMessage = 'Firebase project mismatch between frontend and backend. Ensure FIREBASE_PROJECT_ID matches VITE_FIREBASE_PROJECT_ID.';
+        } else if (reason.includes('ENOTFOUND') || reason.includes('EAI_AGAIN') || reason.includes('network')) {
+          clientMessage = 'Backend could not reach Google servers to verify the Firebase token. Check server internet/DNS access.';
+        } else if (reason.includes('expired') || reason.includes('too early')) {
+          clientMessage = 'Firebase session expired or device clock is out of sync. Refresh the page and sign in again.';
+        }
         return res.status(401).json({
           success: false,
-          message: 'Invalid or expired Firebase authentication token.'
+          message: clientMessage
         });
       }
     }
@@ -69,7 +107,6 @@ export const Login = async (req, res) => {
       console.warn('[Login] DB user lookup notice:', dbErr.message);
     }
 
-    // If Firebase verified the email and it's in the admin allowlist even without DB user record
     if (!user && tokenToVerify && isConfiguredAdmin) {
       const adminProfile = {
         id: firebaseUid,
@@ -91,8 +128,8 @@ export const Login = async (req, res) => {
       return res.status(tokenToVerify ? 403 : 401).json({
         success: false,
         message: tokenToVerify
-          ? 'Access denied: This Google/Firebase account does not have administrator privileges.'
-          : 'Account not found or has been disabled.'
+          ? 'Access denied: This account does not have administrator privileges.'
+          : 'Invalid email or password.'
       });
     }
 
@@ -118,7 +155,7 @@ export const Login = async (req, res) => {
       if (!user.password) {
         return res.status(401).json({
           success: false,
-          message: 'Please sign in via Firebase Email or Google Sign-In.'
+          message: 'Invalid email or password.'
         });
       }
       const isMatch = await bcrypt.compare(password, user.password);
@@ -147,9 +184,13 @@ export const Login = async (req, res) => {
     };
 
     const sessionToken = createSessionToken(user) || tokenToVerify;
-    if (sessionToken) {
-      res.cookie(COOKIE_NAME, sessionToken, cookieOptions());
+    if (!sessionToken) {
+      return res.status(503).json({
+        success: false,
+        message: 'Session signing is not configured on the server. Set JWT_SECRETE.'
+      });
     }
+    res.cookie(COOKIE_NAME, sessionToken, cookieOptions());
 
     return res.status(200).json({
       success: true,
@@ -162,6 +203,202 @@ export const Login = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Internal server error during authentication.'
+    });
+  }
+};
+
+/**
+ * Step 1: Sends a 6-digit OTP strictly to the official studio administrator email inbox.
+ */
+export const sendResetOtp = async (req, res) => {
+  try {
+    // Locked server-side to the official studio admin email so callers cannot target another address
+    const email = OFFICIAL_ADMIN_EMAIL;
+
+    let user = await UserModel.findOne({ email }).select('+otpLastSentAt');
+    if (!user) {
+      user = new UserModel({
+        email,
+        name: 'Nilaviee Official Admin',
+        role: 'SUPER_ADMIN',
+        isVerified: true,
+        isActive: true
+      });
+    }
+
+    if (!user.isActive || !ALLOWED_ADMIN_ROLES.includes(user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Official administrator account is disabled.'
+      });
+    }
+
+    if (user.otpLastSentAt && Date.now() - new Date(user.otpLastSentAt).getTime() < OTP_COOLDOWN_MS) {
+      return res.status(429).json({
+        success: false,
+        message: 'OTP was sent just now. Please wait 30 seconds before requesting another.'
+      });
+    }
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    user.otpHash = hashOtp(email, otp);
+    user.otpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
+    user.otpAttempts = 0;
+    user.otpLastSentAt = new Date();
+    await user.save();
+
+    await sendAdminOtpEmail({ to: email, otp });
+
+    return res.status(200).json({
+      success: true,
+      email,
+      message: `A 6-digit OTP has been sent to ${email}. Check your inbox (and spam folder).`
+    });
+  } catch (error) {
+    if (error.code === 'MAIL_NOT_CONFIGURED') {
+      return res.status(503).json({ success: false, message: error.message });
+    }
+    console.error('[Send Reset OTP Error]', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Could not send OTP email right now. Please verify SMTP settings and try again.'
+    });
+  }
+};
+
+/**
+ * Step 2: Verifies the 6-digit OTP first and issues a one-time resetToken for Step 3.
+ */
+export const verifyResetOtp = async (req, res) => {
+  try {
+    const email = OFFICIAL_ADMIN_EMAIL;
+    const otp = String(req.body?.otp || '').replace(/\s+/g, '');
+
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ success: false, message: 'Enter the complete 6-digit verification code.' });
+    }
+
+    const user = await UserModel.findOne({ email }).select('+otpHash +otpExpiresAt +otpAttempts');
+    if (!user || !user.isActive || !ALLOWED_ADMIN_ROLES.includes(user.role)) {
+      return res.status(403).json({ success: false, message: 'Administrator account not found.' });
+    }
+
+    if (!user.otpHash || !user.otpExpiresAt || new Date(user.otpExpiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ success: false, message: 'Verification code has expired. Please request a new code.' });
+    }
+
+    if ((user.otpAttempts || 0) >= OTP_MAX_ATTEMPTS) {
+      user.otpHash = undefined;
+      user.otpExpiresAt = undefined;
+      await user.save();
+      return res.status(429).json({ success: false, message: 'Too many invalid attempts. Please request a new code.' });
+    }
+
+    const candidateHash = hashOtp(email, otp);
+    if (!safeEqualHex(candidateHash, user.otpHash)) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      await user.save();
+      const left = Math.max(0, OTP_MAX_ATTEMPTS - user.otpAttempts);
+      return res.status(400).json({
+        success: false,
+        message: left > 0
+          ? `Incorrect code. ${left} attempt${left === 1 ? '' : 's'} remaining.`
+          : 'Too many incorrect attempts. Please request a new code.'
+      });
+    }
+
+    const resetToken = crypto.randomBytes(32).toString('hex');
+    user.otpHash = undefined;
+    user.otpExpiresAt = undefined;
+    user.otpAttempts = 0;
+    user.resetTokenHash = hashSecretValue(`reset:${email}`, resetToken);
+    user.resetTokenExpiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      resetToken,
+      message: 'Code verified. Set your new password below.'
+    });
+  } catch (error) {
+    console.error('[Verify Reset OTP Error]', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Could not verify code right now. Please try again.'
+    });
+  }
+};
+
+/**
+ * Step 3: Sets the new password using the verified resetToken and immediately signs admin in.
+ */
+export const resetPasswordWithOtp = async (req, res) => {
+  try {
+    const email = OFFICIAL_ADMIN_EMAIL;
+    const resetToken = String(req.body?.resetToken || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+
+    if (!resetToken) {
+      return res.status(400).json({ success: false, message: 'Verify your OTP code first before setting a new password.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'New password must be at least 6 characters.' });
+    }
+
+    const user = await UserModel.findOne({ email }).select('+resetTokenHash +resetTokenExpiresAt +password');
+    if (!user || !user.isActive || !ALLOWED_ADMIN_ROLES.includes(user.role)) {
+      return res.status(403).json({ success: false, message: 'Administrator account not found.' });
+    }
+
+    if (!user.resetTokenHash || !user.resetTokenExpiresAt || new Date(user.resetTokenExpiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ success: false, message: 'Reset session expired. Please verify a new OTP code.' });
+    }
+
+    const candidateResetHash = hashSecretValue(`reset:${email}`, resetToken);
+    if (!safeEqualHex(candidateResetHash, user.resetTokenHash)) {
+      return res.status(400).json({ success: false, message: 'Invalid verification session. Please verify OTP again.' });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    user.resetTokenHash = undefined;
+    user.resetTokenExpiresAt = undefined;
+    user.otpHash = undefined;
+    user.otpExpiresAt = undefined;
+    user.otpAttempts = 0;
+    user.loginAttempts = 0;
+    user.lockUntil = undefined;
+    user.lastLogin = new Date();
+    await user.save();
+
+    // Sync password to Firebase Authentication if Admin service account credentials are configured
+    const fbSync = await updateFirebaseUserPassword(email, newPassword).catch(() => ({ updated: false }));
+
+    const sessionToken = createSessionToken(user);
+    if (!sessionToken) {
+      return res.status(503).json({
+        success: false,
+        message: 'Password updated, but session signing (JWT_SECRETE) is not configured on the server.'
+      });
+    }
+    res.cookie(COOKIE_NAME, sessionToken, cookieOptions());
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password updated successfully. Signing you in…',
+      firebaseSynced: Boolean(fbSync?.updated),
+      token: sessionToken,
+      user: {
+        id: user._id,
+        name: user.name || 'Studio Admin',
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    console.error('[Reset Password OTP Error]', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Could not reset password right now. Please try again.'
     });
   }
 };
