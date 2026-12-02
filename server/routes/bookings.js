@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { attachAdmin, requireAdmin } from '../middleware/auth.js';
 import { upsertCustomer } from '../services/customers.js';
 import Booking from '../models/booking.js';
@@ -6,6 +7,7 @@ import Service from '../models/service.js';
 import {
   BOOKING_STATUSES,
   cleanText,
+  escapeRegex,
   isDateStr,
   isValidPhone,
   localDateStr,
@@ -14,6 +16,15 @@ import {
 } from '../utils/helpers.js';
 
 const router = express.Router();
+
+const bookingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  skip: (req) => Boolean(req.admin),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many booking requests. Please try again in a few minutes.' }
+});
 
 const activeOn = async (date) => {
   try {
@@ -24,31 +35,34 @@ const activeOn = async (date) => {
   }
 };
 
-async function resolveService({ serviceId, serviceName, servicePrice }) {
+async function resolveService({ serviceId, serviceName, servicePrice }, isAdmin = false) {
+  const cleanId = cleanText(serviceId, 80);
+  const cleanName = cleanText(serviceName, 120);
   let match = null;
   try {
-    if (serviceId && serviceId !== 'custom') {
-      match = await Service.findOne({ id: serviceId }).lean();
+    if (cleanId && cleanId !== 'custom') {
+      match = await Service.findOne({ id: cleanId }).lean();
     }
-    if (!match && serviceName) {
-      match = await Service.findOne({ name: new RegExp(`^${serviceName}$`, 'i') }).lean();
+    if (!match && cleanName) {
+      match = await Service.findOne({ name: new RegExp(`^${escapeRegex(cleanName)}$`, 'i') }).lean();
     }
   } catch {
     // fallback
   }
 
   if (match) {
+    const catalogPrice = Math.max(0, Number(match.price) || 0);
     return {
       serviceId: match.id,
-      serviceName: serviceName || match.name,
-      servicePrice: Number(servicePrice) > 0 ? Number(servicePrice) : Number(match.price) || 0,
+      serviceName: cleanName || match.name,
+      servicePrice: isAdmin && Number(servicePrice) > 0 ? Math.round(Number(servicePrice)) : catalogPrice,
       serviceDuration: match.dur || ''
     };
   }
   return {
-    serviceId: serviceId || 'custom',
-    serviceName: serviceName || 'General Beauty Treatment',
-    servicePrice: Number(servicePrice) > 0 ? Number(servicePrice) : 0,
+    serviceId: cleanId || 'custom',
+    serviceName: cleanName || 'General Beauty Treatment',
+    servicePrice: isAdmin && Number(servicePrice) > 0 ? Math.round(Number(servicePrice)) : 0,
     serviceDuration: ''
   };
 }
@@ -66,13 +80,15 @@ router.get('/availability', async (req, res) => {
 // ADMIN: all bookings with optional filters: status, date, search
 router.get('/', requireAdmin, async (req, res) => {
   try {
-    const { status, date, search } = req.query;
+    const status = cleanText(req.query.status, 30);
+    const date = cleanText(req.query.date, 20);
+    const search = cleanText(req.query.search, 120);
     const query = {};
 
-    if (status && status !== 'all') query.status = status;
-    if (date) query.date = date;
+    if (status && status !== 'all' && BOOKING_STATUSES.includes(status)) query.status = status;
+    if (date && isDateStr(date)) query.date = date;
     if (search) {
-      const q = String(search).trim();
+      const q = escapeRegex(search);
       query.$or = [
         { customerName: { $regex: q, $options: 'i' } },
         { customerPhone: { $regex: q, $options: 'i' } },
@@ -83,18 +99,23 @@ router.get('/', requireAdmin, async (req, res) => {
     let list = await Booking.find(query).sort({ createdAt: -1 }).lean();
     res.json({ success: true, count: (list || []).length, data: list || [] });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[Bookings GET Error]', err.message);
+    res.status(500).json({ success: false, message: 'Could not load bookings.' });
   }
 });
 
 // PUBLIC (website) or ADMIN (walk-in / phone): create a booking in MongoDB
-router.post('/', attachAdmin, async (req, res) => {
+router.post('/', attachAdmin, bookingLimiter, async (req, res) => {
   try {
     const isAdmin = Boolean(req.admin);
+    if (!isAdmin && req.body?.website) {
+      return res.status(201).json({ success: true });
+    }
     const customerName = cleanText(req.body.customerName, 120);
     const customerPhone = normalizePhone(req.body.customerPhone);
     const customerEmail = cleanText(req.body.customerEmail, 160);
-    const { date, timeSlot } = req.body;
+    const date = cleanText(req.body.date, 20);
+    const timeSlot = cleanText(req.body.timeSlot, 20);
     const notes = cleanText(req.body.notes, 1000);
 
     if (!customerName || !customerPhone || !date || !timeSlot) {
@@ -118,7 +139,7 @@ router.post('/', attachAdmin, async (req, res) => {
       });
     }
 
-    const service = await resolveService(req.body);
+    const service = await resolveService(req.body, isAdmin);
     const status = isAdmin && BOOKING_STATUSES.includes(req.body.status) ? req.body.status : 'pending';
     const id = `bk-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
@@ -129,7 +150,7 @@ router.post('/', attachAdmin, async (req, res) => {
       customerEmail,
       ...service,
       date,
-      timeSlot: cleanText(timeSlot, 20),
+      timeSlot,
       notes,
       status
     };
@@ -139,7 +160,8 @@ router.post('/', attachAdmin, async (req, res) => {
 
     res.status(201).json({ success: true, data: newBooking });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[Bookings POST Error]', err.message);
+    res.status(500).json({ success: false, message: 'Could not create booking right now.' });
   }
 });
 

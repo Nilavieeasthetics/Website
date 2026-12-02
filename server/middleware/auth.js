@@ -15,7 +15,7 @@ const isProduction = () =>
 export const cookieOptions = () => ({
   httpOnly: true,
   secure: isProduction(),
-  sameSite: isProduction() ? 'none' : 'lax',
+  sameSite: 'lax',
   maxAge: 12 * 60 * 60 * 1000
 });
 

@@ -3,7 +3,7 @@ import { requireAdmin } from '../middleware/auth.js';
 import Settings from '../models/settings.js';
 import Service from '../models/service.js';
 import { uploadToCloudinary } from '../config/cloudinary.js';
-import { cleanText } from '../utils/helpers.js';
+import { cleanText, escapeRegex, pick } from '../utils/helpers.js';
 
 const router = express.Router();
 
@@ -186,10 +186,15 @@ router.get('/', async (req, res) => {
   }
 });
 
+const SETTINGS_FIELDS = [
+  'logoText', 'logoStyle', 'logoImageUrl', 'heroTagline', 'heroTitle', 'heroSubtitle', 'heroImageUrl',
+  'websiteDetails', 'serviceCategories', 'servicesImages', 'galleryImages'
+];
+
 // Save handler with Cloudinary upload & MongoDB persistence
 const handleSaveSettings = async (req, res) => {
   try {
-    const updates = { ...req.body };
+    const updates = pick(req.body, SETTINGS_FIELDS);
 
     if (updates.logoStyle !== undefined) {
       updates.logoStyle = sanitizeLogoStyle(updates.logoStyle);
@@ -229,7 +234,6 @@ const handleSaveSettings = async (req, res) => {
         for (const rem of removedCats) {
           const remId = rem.id;
           const remName = rem.name;
-          const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           await Service.deleteMany({
             $or: [
               { category: remId },
@@ -327,15 +331,30 @@ async function probePublicUrl(url) {
     return { status: 'error', detail: 'URL must be a public http:// or https:// address.' };
   }
   try {
-    const res = await fetch(parsed.toString(), {
-      method: 'GET',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(5000),
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; NilavieeLinkCheck/1.0)',
-        Accept: 'text/html,application/xhtml+xml'
+    let current = parsed;
+    let res;
+    for (let hop = 0; hop <= 3; hop += 1) {
+      res = await fetch(current.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(5000),
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; NilavieeLinkCheck/1.0)',
+          Accept: 'text/html,application/xhtml+xml'
+        }
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers.get('location');
+        if (!loc || hop === 3) break;
+        const nextUrl = new URL(loc, current);
+        if ((nextUrl.protocol !== 'http:' && nextUrl.protocol !== 'https:') || !isPublicHost(nextUrl.hostname)) {
+          return { status: 'error', detail: 'Redirect target is not a permitted public address.' };
+        }
+        current = nextUrl;
+        continue;
       }
-    });
+      break;
+    }
     if (res.status >= 200 && res.status < 400) {
       return { status: 'ok', detail: `Working (HTTP ${res.status})` };
     }

@@ -32,18 +32,58 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+// Defensive HTTP security headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL)) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
 // Smaller responses on any host (Vercel already compresses; other hosts do not)
 app.use(compression());
 
-// Standard permissive CORS for seamless Vercel preview & production deployments
+// Restrictive CORS allowlist so untrusted third-party origins cannot send credentialed requests
+const allowedOrigins = new Set(
+  [
+    'https://nilaviee.liftabit.in',
+    'https://www.nilaviee.liftabit.in',
+    process.env.SITE_URL,
+    process.env.VITE_SITE_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
+    ...(process.env.CORS_ORIGINS || '').split(','),
+    ...(process.env.NODE_ENV !== 'production'
+      ? ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173', 'http://localhost:2004']
+      : [])
+  ]
+    .map((u) => {
+      try { return u ? new URL(u.trim()).origin : ''; } catch { return ''; }
+    })
+    .filter(Boolean)
+);
+
 app.use(cors({
-  origin: true,
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.has(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
   credentials: true
 }));
 
 app.use(cookieParser());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Allow larger payloads only for admin media upload endpoints; cap all other routes at 512kb
+const uploadJsonParser = express.json({ limit: '35mb' });
+app.use(['/api/settings', '/api/services', '/api/workshops'], uploadJsonParser);
+app.use(express.json({ limit: '512kb' }));
+app.use(express.urlencoded({ extended: true, limit: '512kb' }));
 
 // Database connection middleware: ensures MongoDB Atlas is connected before handling any data route
 app.use(async (req, res, next) => {

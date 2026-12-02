@@ -1,9 +1,21 @@
 import express from 'express';
-import { requireAdmin } from '../middleware/auth.js';
+import rateLimit from 'express-rate-limit';
+import { attachAdmin, requireAdmin } from '../middleware/auth.js';
 import Inquiry from '../models/inquiry.js';
 import { LEAD_STATUSES, cleanText, normalizePhone, pick } from '../utils/helpers.js';
 
 const router = express.Router();
+
+const ALLOWED_LEAD_SOURCES = new Set(['website', 'whatsapp', 'phone', 'walkin', 'instagram', 'admin']);
+
+const inquiryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  skip: (req) => Boolean(req.admin),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many inquiry submissions. Please try again in a few minutes.' }
+});
 
 // GET all contact inquiries / leads with filtering by source & status from MongoDB
 router.get('/', requireAdmin, async (req, res) => {
@@ -52,9 +64,17 @@ router.get('/', requireAdmin, async (req, res) => {
 });
 
 // POST submit new lead to MongoDB (from website, whatsapp, or admin manual entry)
-router.post('/', async (req, res) => {
+router.post('/', attachAdmin, inquiryLimiter, async (req, res) => {
   try {
-    const { name, email, phone, topic, message, source } = req.body;
+    if (!req.admin && req.body?.website) {
+      return res.status(201).json({ success: true });
+    }
+    const name = cleanText(req.body?.name, 120);
+    const email = cleanText(req.body?.email, 160);
+    const phone = normalizePhone(req.body?.phone);
+    const topic = cleanText(req.body?.topic, 120) || 'General Inquiry';
+    const message = cleanText(req.body?.message, 2000) || 'Inquiry initiated by client.';
+    const rawSource = cleanText(req.body?.source, 30).toLowerCase();
 
     if (!name || (!email && !phone)) {
       return res.status(400).json({
@@ -63,17 +83,17 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const leadSource = source || (email ? 'website' : 'whatsapp');
+    const leadSource = ALLOWED_LEAD_SOURCES.has(rawSource) ? rawSource : (email ? 'website' : 'whatsapp');
     const now = new Date().toISOString();
     const id = `inq-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
     const newInquiry = await Inquiry.create({
       id,
-      name: cleanText(name, 120),
-      email: cleanText(email, 160),
-      phone: normalizePhone(phone),
-      topic: cleanText(topic, 120) || 'General Inquiry',
-      message: cleanText(message, 2000) || 'Inquiry initiated by client.',
+      name,
+      email,
+      phone,
+      topic,
+      message,
       status: 'new',
       source: leadSource,
       notes: '',
@@ -81,7 +101,7 @@ router.post('/', async (req, res) => {
         {
           id: `hist-${Date.now()}`,
           action: 'Lead Captured',
-          note: message ? `Initial message: "${message.trim()}"` : `Captured from ${leadSource}`,
+          note: req.body?.message ? `Initial message: "${message}"` : `Captured from ${leadSource}`,
           timestamp: now,
           author: leadSource === 'whatsapp' ? 'WhatsApp Gateway' : 'Website Form'
         }
@@ -90,7 +110,8 @@ router.post('/', async (req, res) => {
 
     res.status(201).json({ success: true, data: newInquiry });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[Inquiries POST Error]', err.message);
+    res.status(500).json({ success: false, message: 'Could not submit inquiry right now.' });
   }
 });
 

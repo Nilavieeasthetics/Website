@@ -1,6 +1,6 @@
 import express from 'express';
 import { requireAdmin } from '../middleware/auth.js';
-import { pick } from '../utils/helpers.js';
+import { cleanText, pick } from '../utils/helpers.js';
 import Service from '../models/service.js';
 import Settings from '../models/settings.js';
 import { uploadToCloudinary } from '../config/cloudinary.js';
@@ -44,12 +44,21 @@ router.get('/', async (req, res) => {
 // POST add service to MongoDB
 router.post('/', requireAdmin, async (req, res) => {
   try {
-    let { name, category, dur, price, description, svgSymbol, image } = req.body;
-    if (!name || !price) {
-      return res.status(400).json({ success: false, message: 'Name and price are required' });
-    }
+    const name = cleanText(req.body?.name, 140);
+    const category = cleanText(req.body?.category, 80) || 'general';
+    const dur = cleanText(req.body?.dur, 40) || '45 min';
+    const description = cleanText(req.body?.description, 2000);
+    const svgSymbol = cleanText(req.body?.svgSymbol, 40) || 's-skin';
+    const price = Math.max(0, Math.round(Number(req.body?.price) || 0));
+    let image = typeof req.body?.image === 'string' ? req.body.image.trim() : '';
 
-    if (image && typeof image === 'string' && image.startsWith('data:image/')) {
+    if (!name || price <= 0) {
+      return res.status(400).json({ success: false, message: 'Name and a valid price are required.' });
+    }
+    if (image.startsWith('data:') && !image.startsWith('data:image/')) {
+      return res.status(400).json({ success: false, message: 'Unsupported image format.' });
+    }
+    if (image.startsWith('data:image/')) {
       image = await uploadToCloudinary(image, 'nilavi/services');
     }
 
@@ -63,31 +72,42 @@ router.post('/', requireAdmin, async (req, res) => {
     const newSvcData = {
       id,
       name,
-      category: category || 'general',
-      dur: dur || '45 min',
-      price: Number(price) || 0,
-      image: image || '',
-      description: description || '',
+      category,
+      dur,
+      price,
+      image,
+      description,
       active: true,
-      svgSymbol: svgSymbol || 's-skin'
+      svgSymbol
     };
 
     const newSvc = await Service.create(newSvcData);
     res.status(201).json({ success: true, data: newSvc });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[Services POST Error]', err.message);
+    res.status(500).json({ success: false, message: 'Could not add service right now.' });
   }
 });
 
 // PATCH update service in MongoDB
 router.patch('/:id', requireAdmin, async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = cleanText(req.params.id, 100);
     const updates = pick(req.body, ['name', 'category', 'dur', 'price', 'description', 'active', 'svgSymbol', 'image']);
-    if (updates.price !== undefined) updates.price = Number(updates.price) || 0;
+    if (updates.name !== undefined) updates.name = cleanText(updates.name, 140);
+    if (updates.category !== undefined) updates.category = cleanText(updates.category, 80);
+    if (updates.dur !== undefined) updates.dur = cleanText(updates.dur, 40);
+    if (updates.description !== undefined) updates.description = cleanText(updates.description, 2000);
+    if (updates.price !== undefined) updates.price = Math.max(0, Math.round(Number(updates.price) || 0));
 
-    if (updates.image && typeof updates.image === 'string' && updates.image.startsWith('data:image/')) {
-      updates.image = await uploadToCloudinary(updates.image, 'nilavi/services');
+    if (typeof updates.image === 'string') {
+      updates.image = updates.image.trim();
+      if (updates.image.startsWith('data:') && !updates.image.startsWith('data:image/')) {
+        return res.status(400).json({ success: false, message: 'Unsupported image format.' });
+      }
+      if (updates.image.startsWith('data:image/')) {
+        updates.image = await uploadToCloudinary(updates.image, 'nilavi/services');
+      }
     }
 
     const updated = await Service.findOneAndUpdate({ id }, { $set: updates }, { new: true }).lean();
@@ -97,7 +117,8 @@ router.patch('/:id', requireAdmin, async (req, res) => {
     }
     res.json({ success: true, data: updated });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    console.error('[Services PATCH Error]', err.message);
+    res.status(500).json({ success: false, message: 'Could not update service right now.' });
   }
 });
 

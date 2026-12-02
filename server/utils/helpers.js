@@ -46,5 +46,10 @@ export function pick(source, keys) {
 }
 
 export function cleanText(value, max = 2000) {
+  if (value && typeof value === 'object') return '';
   return String(value ?? '').trim().slice(0, max);
+}
+
+export function escapeRegex(value) {
+  return String(value ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
