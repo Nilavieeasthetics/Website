@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Clock } from 'lucide-react';
 import { formatPrice } from '../lib/useServices';
 import Reveal from './Reveal';
+import { optimizeImage, srcSet } from '../lib/img';
 
 // Shared card for the home page and the services listing.
 export default function ServiceCard({ service, onNavigate, delay = 0, cta = 'Explore Service' }) {
@@ -16,7 +17,13 @@ export default function ServiceCard({ service, onNavigate, delay = 0, cta = 'Exp
     <Reveal as="article" className="nv-card" delay={delay}>
       <a href={href} onClick={open} className="nv-card-media" tabIndex={-1} aria-hidden="true">
         {service.imageUrl ? (
-          <img src={service.imageUrl} alt="" loading="lazy" decoding="async" />
+          <img
+            src={optimizeImage(service.imageUrl, 640)}
+            srcSet={srcSet(service.imageUrl, [400, 640, 960])}
+            sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw"
+            alt=""
+            decoding="async"
+          />
         ) : (
           <span className="nv-card-fallback"><img src="/nilavi-gold-logo.png" alt="" /></span>
         )}

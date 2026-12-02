@@ -46,6 +46,27 @@ export async function adminFetch(url, options = {}) {
   return res;
 }
 
+// Sign in with a user ID and password. Resolves to the admin profile or throws an Error with a readable message.
+export async function loginAdmin(username, password) {
+  let res;
+  try {
+    res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+  } catch {
+    throw new Error('Cannot reach the server. Check your connection and try again.');
+  }
+  let data = {};
+  try { data = await res.json(); } catch { /* non-JSON error page */ }
+  if (!res.ok || !data.success || !data.token) {
+    throw new Error(data.message || 'Sign-in failed. Please try again.');
+  }
+  setAdminToken(data.token);
+  return data.user;
+}
+
 // Ask the server whether the stored token is still a live session
 export async function verifyAdminSession() {
   if (!getAdminToken()) return null;

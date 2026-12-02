@@ -94,7 +94,7 @@ export default function WorkshopRegistration({ workshop, onClose, onRegistered }
             <CheckCircle2 size={44} strokeWidth={1.3} />
             <h2 id="ws-reg-title" className="nv-h3">Your registration request has been received!</h2>
             <p>Our team will contact you through WhatsApp to confirm your registration.</p>
-            <p className="nv-modal-thanks">Thank you for choosing Nilavee.</p>
+            <p className="nv-modal-thanks">Thank you for choosing Nilaviee.</p>
             <button type="button" className="nv-btn nv-btn-primary" onClick={onClose}>Close</button>
           </div>
         ) : (

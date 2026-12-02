@@ -59,7 +59,7 @@
   --adm-neutral-text: #2B1445;
   --adm-neutral-border: #D9C6EA;
 
-  --adm-font: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --adm-font: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --adm-radius-sm: 6px;
   --adm-radius-md: 8px;
   --adm-radius-lg: 12px;
@@ -2610,7 +2610,7 @@
 }
 
 .pro-brand-text h4 {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 600;
   color: var(--adm-text-primary);
 }
@@ -2722,7 +2722,7 @@
 
 .crm-brand-titles h3,
 .crm-login-hero-copy h2 {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 600;
   color: var(--adm-night);
 }
@@ -2743,7 +2743,7 @@
 }
 
 .crm-login-form-header h3 {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 600;
   font-size: 1.7rem;
 }

@@ -133,14 +133,14 @@ body { font-family: var(--nv-body); background: var(--nv-ivory); color: var(--nv
 /* ---------- Header ---------- */
 .nv-header { position: sticky; top: 0; z-index: 60; background: rgba(250, 247, 243, .96); backdrop-filter: blur(8px); border-bottom: 1px solid transparent; transition: border-color .3s, box-shadow .3s; }
 .nv-header.is-scrolled { border-bottom-color: var(--nv-line); box-shadow: 0 8px 24px -20px rgba(53,16,68,.5); }
-.nv-topbar { background: var(--nv-plum); color: var(--nv-lavender-soft); font: 500 .74rem/1 var(--nv-body); letter-spacing: .08em; max-height: 38px; overflow: hidden; transition: max-height .35s var(--nv-ease), opacity .3s; }
-.nv-header.is-scrolled .nv-topbar { max-height: 0; opacity: 0; }
+.nv-topbar { background: var(--nv-plum); color: var(--nv-lavender-soft); font: 500 .74rem/1 var(--nv-body); letter-spacing: .08em; }
 .nv-topbar-inner { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 38px; flex-wrap: wrap; }
 .nv-topbar a { color: inherit; text-decoration: none; }
 .nv-topbar-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--nv-gold); }
 .nv-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: var(--nv-header-h); }
-.nv-brand { display: inline-flex; align-items: center; }
+.nv-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
 .nv-brand-logo { height: 44px; width: auto; max-width: 180px; object-fit: contain; display: block; }
+.nv-brand-text { font: 600 clamp(1.18rem, 1.8vw, 1.48rem)/1 var(--nv-display); letter-spacing: .02em; color: var(--nv-plum); white-space: nowrap; }
 .nv-nav { display: flex; align-items: center; gap: clamp(18px, 2.2vw, 34px); }
 .nv-nav-link { position: relative; font: 500 .9rem/1 var(--nv-body); letter-spacing: .04em; color: var(--nv-ink); text-decoration: none; padding: 8px 0; }
 .nv-nav-link::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--nv-gold); transform: scaleX(0); transform-origin: left; transition: transform .35s var(--nv-ease); }
@@ -234,7 +234,10 @@ body { font-family: var(--nv-body); background: var(--nv-ivory); color: var(--nv
 .nv-footer a { color: inherit; text-decoration: none; }
 .nv-footer a:hover { color: var(--nv-gold-light); }
 .nv-footer-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.3fr; gap: clamp(28px, 4vw, 64px); }
+.nv-footer-brand-link { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .nv-footer-logo { height: 56px; width: auto; max-width: 200px; object-fit: contain; margin-bottom: 20px; }
+.nv-footer-brand-link .nv-footer-logo { margin-bottom: 0; }
+.nv-footer-brand-text { font: 500 1.65rem/1 var(--nv-display); letter-spacing: .02em; color: var(--nv-gold-light); }
 .nv-footer-brand p { color: var(--nv-lavender); line-height: 1.75; font-size: .94rem; max-width: 28em; }
 .nv-footer-social { display: flex; gap: 10px; margin-top: 22px; }
 .nv-footer-social a { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(229,204,150,.4); border-radius: 50%; transition: background .3s, color .3s; }

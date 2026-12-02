@@ -6,6 +6,8 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
+      '/sitemap.xml': { target: 'http://127.0.0.1:2004', changeOrigin: true },
+      '/robots.txt': { target: 'http://127.0.0.1:2004', changeOrigin: true },
       '/api': {
         target: 'http://127.0.0.1:2004',
         changeOrigin: true,
@@ -30,13 +32,13 @@ export default defineConfig({
     }
   },
   build: {
-    chunkSizeWarningLimit: 800,
+    chunkSizeWarningLimit: 600,
+    cssCodeSplit: true,
     rollupOptions: {
       output: {
+        // React is cached separately; everything else splits along the lazy routes
         manualChunks: {
-          'vendor-react': ['react', 'react-dom'],
-          'vendor-firebase': ['firebase/app', 'firebase/auth'],
-          'vendor-icons': ['lucide-react']
+          'vendor-react': ['react', 'react-dom']
         }
       }
     }

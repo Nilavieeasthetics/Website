@@ -3,16 +3,156 @@ import { requireAdmin } from '../middleware/auth.js';
 import Settings from '../models/settings.js';
 import Service from '../models/service.js';
 import { uploadToCloudinary } from '../config/cloudinary.js';
+import { cleanText } from '../utils/helpers.js';
 
 const router = express.Router();
 
+const DEFAULT_LOGO_STYLE = {
+  font: 'Cormorant Garamond',
+  weight: '600',
+  design: 'classic'
+};
+
+const ALLOWED_LOGO_FONTS = new Set([
+  'Nilavi Logo Serif',
+  'Cormorant Garamond', 'Playfair Display', 'Bodoni Moda', 'DM Serif Display', 'Italiana', 'Cinzel', 'Lora',
+  'DM Sans', 'Montserrat', 'Poppins',
+  'Great Vibes', 'Alex Brush', 'Parisienne', 'Allura', 'Sacramento',
+  'Noto Serif Tamil', 'Tiro Tamil', 'Arima', 'Kavivanar', 'Baloo Thambi 2', 'Coiny', 'Meera Inimai',
+  'Noto Sans Tamil', 'Catamaran', 'Hind Madurai', 'Anek Tamil', 'Mukta Malar'
+]);
+const ALLOWED_LOGO_WEIGHTS = new Set(['100', '200', '300', '400', '500', '600', '700', '800', '900']);
+const ALLOWED_LOGO_DESIGNS = new Set([
+  'classic', 'italic', 'uppercase', 'spaced', 'logo-gold', 'gold', 'gold-italic',
+  'gold-caps', 'underline-gold', 'pill-outline', 'shadow-glow'
+]);
+
+function sanitizeLogoStyle(raw = {}) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    font: ALLOWED_LOGO_FONTS.has(s.font) ? s.font : DEFAULT_LOGO_STYLE.font,
+    weight: ALLOWED_LOGO_WEIGHTS.has(String(s.weight)) ? String(s.weight) : DEFAULT_LOGO_STYLE.weight,
+    design: ALLOWED_LOGO_DESIGNS.has(s.design) ? s.design : DEFAULT_LOGO_STYLE.design
+  };
+}
+
+const DEFAULT_WEBSITE_DETAILS = {
+  phoneDisplay: '+91 63836 43060',
+  whatsappNumber: '916383643060',
+  email: '',
+  hours: 'Every day · 9:30 AM – 9:00 PM',
+  hoursNote: 'Open all seven days',
+  locality: 'Periyanaickenpalayam',
+  city: 'Coimbatore',
+  region: 'Tamil Nadu',
+  address: 'Periyanaickenpalayam, Coimbatore, Tamil Nadu',
+  mapsUrl: '',
+  mapEmbedUrl: '',
+  instagramHandle: 'nilaviee_asthetics',
+  instagramUrl: 'https://www.instagram.com/nilaviee_asthetics/',
+  facebookHandle: '',
+  facebookUrl: ''
+};
+
+function extractIframeSrc(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/<iframe/i.test(s)) {
+    const m = s.match(/src\s*=\s*["']([^"']+)["']/i);
+    return m ? m[1].trim() : '';
+  }
+  return s;
+}
+
+function validateWebUrl(raw, label) {
+  const val = cleanText(raw, 1000);
+  if (!val) return { value: '' };
+  try {
+    const u = new URL(val);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') {
+      return { error: `${label} must start with https:// or http://.` };
+    }
+    return { value: u.toString() };
+  } catch {
+    return { error: `Please enter a valid ${label} starting with https:// or http://.` };
+  }
+}
+
+function formatPhoneDisplay(raw) {
+  const s = cleanText(raw, 40);
+  if (!s) return '';
+  const d = s.replace(/\D/g, '');
+  const local = d.length === 12 && d.startsWith('91') ? d.slice(2) : (d.length === 11 && d.startsWith('0') ? d.slice(1) : d);
+  if (local.length === 10) {
+    return `+91 ${local.slice(0, 5)} ${local.slice(5)}`;
+  }
+  return s;
+}
+
+function sanitizeWebsiteDetails(raw = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const d = {
+    phoneDisplay: formatPhoneDisplay(src.phoneDisplay),
+    whatsappNumber: String(src.whatsappNumber || '').replace(/\D/g, '').slice(0, 15),
+    email: cleanText(src.email, 160),
+    hours: cleanText(src.hours, 120),
+    hoursNote: cleanText(src.hoursNote, 120),
+    locality: cleanText(src.locality, 100),
+    city: cleanText(src.city, 80),
+    region: cleanText(src.region, 80),
+    address: cleanText(src.address, 300),
+    instagramHandle: cleanText(src.instagramHandle, 80).replace(/^@+/, ''),
+    facebookHandle: cleanText(src.facebookHandle, 120).replace(/^@+/, '')
+  };
+
+  if (d.phoneDisplay && d.phoneDisplay.replace(/\D/g, '').length < 10) {
+    return { error: 'Phone number must contain at least 10 digits.' };
+  }
+  if (d.whatsappNumber) {
+    if (d.whatsappNumber.length === 10) d.whatsappNumber = `91${d.whatsappNumber}`;
+    if (d.whatsappNumber.length < 10) {
+      return { error: 'WhatsApp number must contain at least 10 digits.' };
+    }
+  }
+  if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) {
+    return { error: 'Please enter a valid email address or leave it blank.' };
+  }
+
+  for (const [key, label] of [
+    ['mapsUrl', 'Google Maps link'],
+    ['instagramUrl', 'Instagram link'],
+    ['facebookUrl', 'Facebook link']
+  ]) {
+    const res = validateWebUrl(src[key], label);
+    if (res.error) return { error: res.error };
+    d[key] = res.value;
+  }
+
+  const embedRaw = extractIframeSrc(src.mapEmbedUrl);
+  if (String(src.mapEmbedUrl || '').trim() && /<iframe/i.test(String(src.mapEmbedUrl)) && !embedRaw) {
+    return { error: 'Could not read the map embed URL from that iframe snippet.' };
+  }
+  const embedRes = validateWebUrl(embedRaw, 'Google Maps embed link');
+  if (embedRes.error) return { error: embedRes.error };
+  d.mapEmbedUrl = embedRes.value;
+
+  return { data: d };
+}
+
+const mergeWebsiteDetails = (saved) => ({
+  ...DEFAULT_WEBSITE_DETAILS,
+  ...(saved && typeof saved === 'object' ? saved : {})
+});
+
 const defaultSettings = {
-  logoText: 'Nilavi',
+  logoText: 'Nilaviee',
+  logoStyle: { ...DEFAULT_LOGO_STYLE },
   logoImageUrl: '',
-  heroTagline: 'Aesthetics and beauty studio, Chennai',
-  heroTitle: 'Soft light for skin, hair and nails.',
-  heroSubtitle: 'Gentle, personalized and unhurried treatments planned around your skin, hair care, makeup, and wellness goals.',
+  heroTagline: '',
+  heroTitle: '',
+  heroSubtitle: '',
   heroImageUrl: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=900&q=80',
+  websiteDetails: { ...DEFAULT_WEBSITE_DETAILS },
   serviceCategories: [],
   servicesImages: {},
   galleryImages: [
@@ -37,6 +177,8 @@ router.get('/', async (req, res) => {
     if (!settings.serviceCategories) {
       settings.serviceCategories = [];
     }
+    settings.logoStyle = sanitizeLogoStyle(settings.logoStyle);
+    settings.websiteDetails = mergeWebsiteDetails(settings.websiteDetails);
     res.json({ success: true, data: settings });
   } catch (err) {
     console.warn('[Settings GET] Falling back to default settings:', err.message);
@@ -48,6 +190,24 @@ router.get('/', async (req, res) => {
 const handleSaveSettings = async (req, res) => {
   try {
     const updates = { ...req.body };
+
+    if (updates.logoStyle !== undefined) {
+      updates.logoStyle = sanitizeLogoStyle(updates.logoStyle);
+    }
+
+    if (updates.websiteDetails !== undefined) {
+      const { data, error } = sanitizeWebsiteDetails(updates.websiteDetails);
+      if (error) return res.status(400).json({ success: false, message: error });
+      updates.websiteDetails = data;
+    }
+
+    // Logo, hero and photos may arrive as data URIs; only image types (including SVG) are accepted
+    for (const key of ['logoImageUrl', 'heroImageUrl']) {
+      const v = updates[key];
+      if (typeof v === 'string' && v.startsWith('data:') && !/^data:image\/(svg\+xml|png|jpe?g|webp|gif|avif|x-icon|vnd\.microsoft\.icon)[;,]/i.test(v)) {
+        return res.status(400).json({ success: false, message: 'That file type is not supported. Use SVG, PNG, JPG, WebP, GIF or ICO.' });
+      }
+    }
 
     // 1. Brand Logo
     if (updates.logoImageUrl && typeof updates.logoImageUrl === 'string' && updates.logoImageUrl.startsWith('data:image/')) {
@@ -128,6 +288,10 @@ const handleSaveSettings = async (req, res) => {
       { $set: updates },
       { new: true, upsert: true, setDefaultsOnInsert: true }
     ).lean();
+    if (saved) {
+      saved.logoStyle = sanitizeLogoStyle(saved.logoStyle);
+      saved.websiteDetails = mergeWebsiteDetails(saved.websiteDetails);
+    }
 
     res.json({
       success: true,
@@ -142,6 +306,173 @@ const handleSaveSettings = async (req, res) => {
 
 router.post('/', requireAdmin, handleSaveSettings);
 router.put('/', requireAdmin, handleSaveSettings);
+
+function isPublicHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return false;
+  if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h)) return false;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return false;
+  if (h === '::1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) return false;
+  return true;
+}
+
+async function probePublicUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { status: 'error', detail: 'Invalid URL format.' };
+  }
+  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !isPublicHost(parsed.hostname)) {
+    return { status: 'error', detail: 'URL must be a public http:// or https:// address.' };
+  }
+  try {
+    const res = await fetch(parsed.toString(), {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; NilavieeLinkCheck/1.0)',
+        Accept: 'text/html,application/xhtml+xml'
+      }
+    });
+    if (res.status >= 200 && res.status < 400) {
+      return { status: 'ok', detail: `Working (HTTP ${res.status})` };
+    }
+    if (res.status === 404 || res.status === 410) {
+      return { status: 'error', detail: `Broken link (HTTP ${res.status} Not Found)` };
+    }
+    if (res.status === 401 || res.status === 403 || res.status === 429 || res.status === 999) {
+      return { status: 'warn', detail: `Valid URL (platform blocked bot check: HTTP ${res.status}) — click Test to verify` };
+    }
+    return { status: 'warn', detail: `Responded with HTTP ${res.status} — click Test to verify` };
+  } catch (err) {
+    return { status: 'error', detail: `Could not reach URL (${err?.name === 'TimeoutError' ? 'timed out' : err?.message || 'network error'})` };
+  }
+}
+
+router.post('/check-website-details', requireAdmin, async (req, res) => {
+  try {
+    const raw = (req.body && req.body.websiteDetails) || {};
+    const phoneDisplay = formatPhoneDisplay(raw.phoneDisplay);
+    const phoneDigits = String(raw.phoneDisplay || '').replace(/\D/g, '');
+    const waDigitsRaw = String(raw.whatsappNumber || '').replace(/\D/g, '');
+    const waDigits = waDigitsRaw.length === 10 ? `91${waDigitsRaw}` : waDigitsRaw;
+    const email = cleanText(raw.email, 160);
+    const hours = cleanText(raw.hours, 120);
+    const address = cleanText(raw.address, 300);
+
+    const results = [];
+
+    // 1. Display Phone
+    if (!phoneDisplay) {
+      results.push({ key: 'phone', label: 'Display Phone Number', status: 'error', detail: 'Phone number is empty.' });
+    } else if (phoneDigits.length < 10) {
+      results.push({ key: 'phone', label: 'Display Phone Number', status: 'error', detail: 'Must have at least 10 digits.' });
+    } else {
+      results.push({
+        key: 'phone',
+        label: 'Display Phone Number',
+        status: 'ok',
+        detail: `Formatted as ${phoneDisplay}`,
+        testUrl: `tel:${phoneDisplay.replace(/\s+/g, '')}`
+      });
+    }
+
+    // 2. WhatsApp
+    if (!waDigits || waDigits.length < 10) {
+      results.push({ key: 'whatsapp', label: 'WhatsApp Number', status: 'error', detail: 'Enter at least 10 digits (12 digits with country code e.g. 91...).' });
+    } else {
+      const waUrl = `https://wa.me/${waDigits}`;
+      results.push({
+        key: 'whatsapp',
+        label: 'WhatsApp Link',
+        status: 'ok',
+        detail: `Ready (${waUrl})`,
+        testUrl: waUrl
+      });
+    }
+
+    // 3. Email (optional)
+    if (!email) {
+      results.push({ key: 'email', label: 'Studio Email', status: 'muted', detail: 'Left blank (hidden on website).' });
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      results.push({ key: 'email', label: 'Studio Email', status: 'error', detail: 'Email format looks invalid.' });
+    } else {
+      results.push({ key: 'email', label: 'Studio Email', status: 'ok', detail: `Valid (${email})`, testUrl: `mailto:${email}` });
+    }
+
+    // 4. Hours & Address
+    if (!hours || !address) {
+      results.push({
+        key: 'studioInfo',
+        label: 'Hours & Address',
+        status: 'error',
+        detail: `${!hours ? 'Opening hours missing. ' : ''}${!address ? 'Display address missing.' : ''}`.trim()
+      });
+    } else {
+      results.push({ key: 'studioInfo', label: 'Hours & Address', status: 'ok', detail: `${hours} · ${address}` });
+    }
+
+    // 5. External Links (checked in parallel)
+    const mapsRaw = cleanText(raw.mapsUrl, 1000);
+    const igRaw = cleanText(raw.instagramUrl, 1000);
+    const fbRaw = cleanText(raw.facebookUrl, 1000);
+    const embedRaw = extractIframeSrc(raw.mapEmbedUrl);
+
+    const checkLinkItem = async (key, label, val, optionalMsg) => {
+      if (!val) return { key, label, status: 'muted', detail: optionalMsg };
+      const check = validateWebUrl(val, label);
+      if (check.error) return { key, label, status: 'error', detail: check.error };
+      const probe = await probePublicUrl(check.value);
+      return { key, label, status: probe.status, detail: probe.detail, testUrl: check.value };
+    };
+
+    const [igRes, fbRes, mapsRes] = await Promise.all([
+      checkLinkItem('instagram', 'Instagram Link', igRaw, 'Left blank (Instagram icon hidden on website).'),
+      checkLinkItem('facebook', 'Facebook Link', fbRaw, 'Left blank (Facebook icon hidden on website).'),
+      mapsRaw
+        ? checkLinkItem('mapsUrl', 'Google Maps Link', mapsRaw, '')
+        : Promise.resolve({
+            key: 'mapsUrl',
+            label: 'Google Maps Link',
+            status: 'ok',
+            detail: 'Using auto-generated Google Maps search link from your address.',
+            testUrl: address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : ''
+          })
+    ]);
+    results.push(igRes, fbRes, mapsRes);
+
+    // 6. Map Embed
+    if (!embedRaw) {
+      results.push({
+        key: 'mapEmbed',
+        label: 'Contact Page Map Embed',
+        status: 'ok',
+        detail: 'Using auto-generated Google Maps embed from your address.'
+      });
+    } else {
+      const embedCheck = validateWebUrl(embedRaw, 'Google Maps embed link');
+      if (embedCheck.error) {
+        results.push({ key: 'mapEmbed', label: 'Contact Page Map Embed', status: 'error', detail: embedCheck.error });
+      } else if (/\/maps\/embed/i.test(embedCheck.value) || /[?&]output=embed/i.test(embedCheck.value)) {
+        results.push({ key: 'mapEmbed', label: 'Contact Page Map Embed', status: 'ok', detail: 'Valid Google Maps embed URL.' });
+      } else {
+        results.push({
+          key: 'mapEmbed',
+          label: 'Contact Page Map Embed',
+          status: 'warn',
+          detail: 'Share links cannot be embedded in an iframe—falling back to address search map. Use Google Maps → Share → Embed a map.'
+        });
+      }
+    }
+
+    const errors = results.filter((r) => r.status === 'error').length;
+    res.json({ success: true, ok: errors === 0, errors, results });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message || 'Check failed.' });
+  }
+});
 
 // DELETE Category & Cascade Delete all Treatments under that category
 router.delete('/categories/:id', requireAdmin, async (req, res) => {

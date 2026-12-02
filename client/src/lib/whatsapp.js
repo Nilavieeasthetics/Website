@@ -39,7 +39,7 @@ const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || 'there'
 /* ---------- Customer -> studio (sent from the website) ---------- */
 
 export function generalEnquiryMessage() {
-  return 'Hello Nilavee, I would like to know more about your services and appointment availability.';
+  return 'Hello Nilaviee, I would like to know more about your services and appointment availability.';
 }
 
 export function serviceEnquiryMessage(service) {
@@ -47,14 +47,14 @@ export function serviceEnquiryMessage(service) {
     ? (typeof service.price === 'number' ? rupees(service.price) : service.price)
     : null;
   return lines(
-    `Hello Nilavee, I would like to enquire about your ${service.name}. Please share the details.`,
+    `Hello Nilaviee, I would like to enquire about your ${service.name}. Please share the details.`,
     price ? `(Listed from ${price})` : null
   );
 }
 
 export function bookingRequestMessage(booking) {
   return lines(
-    '✨ *NILAVEE AESTHETICS & BEAUTY STUDIO* ✨',
+    '✨ *NILAVIEE AESTHETICS & BEAUTY STUDIO* ✨',
     '_New Appointment Booking Confirmation Request_',
     '━━━━━━━━━━━━━━━━━━━━━━━━━━',
     `Hello ${STUDIO_NAME} Team,`,
@@ -80,7 +80,7 @@ export function bookingRequestMessage(booking) {
 
 export function contactFormMessage(form) {
   return lines(
-    '✨ *NILAVEE AESTHETICS & BEAUTY STUDIO* ✨',
+    '✨ *NILAVIEE AESTHETICS & BEAUTY STUDIO* ✨',
     '_Website Consultation & Enquiry Form_',
     '━━━━━━━━━━━━━━━━━━━━━━━━━━',
     `Hello ${STUDIO_NAME} Team,`,

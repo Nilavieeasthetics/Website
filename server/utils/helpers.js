@@ -1,4 +1,4 @@
-// Shared helpers for the Nilavi API
+// Shared helpers for the Nilaviee API
 
 export const BOOKING_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'];
 export const LEAD_STATUSES = ['new', 'contacted', 'in_progress', 'converted', 'closed'];

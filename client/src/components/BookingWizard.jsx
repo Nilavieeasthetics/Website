@@ -206,7 +206,7 @@ export default function BookingWizard({ selectedServiceId, onBookingCreated, wha
   const waUrl = useMemo(() => {
     if (!confirmedBooking) return '#';
     const prettyDate = selectedDate ? selectedDate.dateObj.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : confirmedBooking.date;
-    const msg = `Hi நிலவி, I would like to book ${confirmedBooking.serviceName} on ${prettyDate} at ${confirmedBooking.timeSlot}. Name: ${confirmedBooking.customerName}, phone: ${confirmedBooking.customerPhone}${confirmedBooking.notes ? `. Note: ${confirmedBooking.notes}` : ''}.`;
+    const msg = `Hi நிலவீ, I would like to book ${confirmedBooking.serviceName} on ${prettyDate} at ${confirmedBooking.timeSlot}. Name: ${confirmedBooking.customerName}, phone: ${confirmedBooking.customerPhone}${confirmedBooking.notes ? `. Note: ${confirmedBooking.notes}` : ''}.`;
     return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
   }, [confirmedBooking, selectedDate, whatsappNumber]);
 

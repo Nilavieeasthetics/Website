@@ -1,91 +1,90 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import Reveal from './Reveal';
 import Lightbox from './Lightbox';
+import { optimizeImage, srcSet } from '../lib/img';
+
+const norm = (v) => String(v || '').toLowerCase().trim();
+const label = (v) => (v === 'all' ? 'All' : v.charAt(0).toUpperCase() + v.slice(1));
 
 export default function Gallery({ galleryImages = [] }) {
   const [filter, setFilter] = useState('all');
-  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [openIndex, setOpenIndex] = useState(null);
 
-  const tiles = Array.isArray(galleryImages) ? galleryImages : [];
+  const tiles = useMemo(
+    () => (Array.isArray(galleryImages) ? galleryImages : []).filter((t) => t && t.image),
+    [galleryImages]
+  );
 
-  const galleryCategories = useMemo(() => {
-    const set = new Set(['all']);
-    tiles.forEach(t => {
-      if (t.cat) set.add(t.cat.toLowerCase().trim());
-    });
-    return Array.from(set);
+  const categories = useMemo(() => {
+    const set = new Set();
+    tiles.forEach((t) => { if (t.cat) set.add(norm(t.cat)); });
+    return ['all', ...set];
   }, [tiles]);
 
-  if (tiles.length === 0) {
-    return null;
-  }
+  const visible = useMemo(
+    () => tiles.filter((t) => filter === 'all' || norm(t.cat) === filter),
+    [tiles, filter]
+  );
 
-  const visibleTiles = tiles.filter(t => filter === 'all' || t.cat === filter);
-
-  const openLightbox = (indexInVisible) => {
-    setLightboxIndex(indexInVisible);
-  };
-
-  const closeLightbox = () => {
-    setLightboxIndex(null);
-  };
+  if (tiles.length === 0) return null;
 
   return (
-    <section className="gallery" id="gallery">
-      <div className="wrap">
-        <div className="head">
+    <section className="gl-section" id="gallery">
+      <div className="nv-wrap">
+        <Reveal className="gl-head">
           <div>
-            <span className="section-eyebrow">Studio Portfolio</span>
-            <h2 className="rv">Recent <em>work</em></h2>
+            <span className="nv-eyebrow">Gallery</span>
+            <h2 className="nv-h2">A look inside <em>the studio</em></h2>
           </div>
-          <p className="lead rv d1">
-            Real client transformations in facials, hair colour, manicures, and bridal looks from our studio.
-          </p>
-        </div>
+          {categories.length > 2 && (
+            <div className="gl-filters" role="group" aria-label="Filter gallery">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  aria-pressed={filter === cat}
+                  onClick={() => setFilter(cat)}
+                >
+                  {label(cat)}
+                </button>
+              ))}
+            </div>
+          )}
+        </Reveal>
 
-        <div className="filters rv" role="group" aria-label="Filter gallery">
-          {galleryCategories.map((cat) => (
+        <div className="gl-masonry">
+          {visible.map((t, idx) => (
             <button
-              key={cat}
-              className="chipf"
-              aria-pressed={filter === cat}
-              onClick={() => setFilter(cat)}
+              key={t.id ?? idx}
+              type="button"
+              className="gl-item"
+              aria-label={`View ${t.title || 'photo'}`}
+              onClick={() => setOpenIndex(idx)}
             >
-              {cat === 'all' ? 'All' : cat.charAt(0).toUpperCase() + cat.slice(1)}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid" id="grid">
-          {visibleTiles.map((t, idx) => (
-            <button
-              key={t.id}
-              className={t.classes}
-              aria-label={t.title}
-              onClick={() => openLightbox(idx)}
-            >
-              <span className="art">
-                <img
-                  src={t.image}
-                  alt={t.title}
-                  loading="lazy"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              </span>
-              <span className="cap">
-                {t.title}
-                <small>{t.subtitle}</small>
-              </span>
+              <img
+                src={optimizeImage(t.image, 700)}
+                srcSet={srcSet(t.image, [400, 700, 1000])}
+                sizes="(max-width: 600px) 50vw, (max-width: 1000px) 33vw, 25vw"
+                alt={t.title || 'Studio photo'}
+                decoding="async"
+              />
+              {(t.title || t.subtitle) && (
+                <span className="gl-cap">
+                  <b>{t.title}</b>
+                  {t.subtitle && <small>{t.subtitle}</small>}
+                </span>
+              )}
             </button>
           ))}
         </div>
       </div>
 
-      {lightboxIndex !== null && (
+      {openIndex !== null && (
         <Lightbox
-          items={visibleTiles}
-          currentIndex={lightboxIndex}
-          onClose={closeLightbox}
-          onNavigate={setLightboxIndex}
+          items={visible}
+          currentIndex={openIndex}
+          onClose={() => setOpenIndex(null)}
+          onNavigate={setOpenIndex}
         />
       )}
     </section>

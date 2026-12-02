@@ -1,6 +1,7 @@
 // Express Application Configuration (shared across local dev and Vercel serverless)
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -23,8 +24,16 @@ import reviewsRouter from './routes/reviews.js';
 import crmRouter from './routes/crm.js';
 import settingsRouter from './routes/settings.js';
 import workshopsRouter from './routes/workshops.js';
+import seoRouter from './routes/seo.js';
 
 const app = express();
+
+// Behind Vercel / any reverse proxy: needed for correct client IPs (rate limiting)
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// Smaller responses on any host (Vercel already compresses; other hosts do not)
+app.use(compression());
 
 // Standard permissive CORS for seamless Vercel preview & production deployments
 app.use(cors({
@@ -57,6 +66,16 @@ app.use((req, res, next) => {
   next();
 });
 
+// Public, read-only content is cached at the edge so repeat visits are instant.
+// Anything requested with a sign-in token is never cached.
+const PUBLIC_CACHEABLE = /^\/api\/(settings|services|reviews|workshops)\/?$/;
+app.use((req, res, next) => {
+  if (req.method === 'GET' && PUBLIC_CACHEABLE.test(req.path) && !req.headers.authorization && !req.query.all) {
+    // Browsers always revalidate (so a visitor never sees stale content after an admin edit);\n    // only the CDN keeps a copy for a few seconds.\n    res.set('Cache-Control', 'public, max-age=0, must-revalidate');\n    res.set('Vercel-CDN-Cache-Control', 'max-age=10, stale-while-revalidate=60');
+  }
+  next();
+});
+
 // Request logger for visibility
 app.use((req, res, next) => {
   const start = Date.now();
@@ -73,7 +92,7 @@ app.use((req, res, next) => {
 app.get('/', (req, res) => {
   res.json({
     success: true,
-    message: 'Nilavi Aesthetics & Beauty Studio API is operational',
+    message: 'Nilaviee Aesthetics & Beauty Studio API is operational',
     version: '2.0.0'
   });
 });
@@ -90,7 +109,7 @@ app.get('/api/health', async (req, res) => {
     status: 'healthy',
     database: dbStatus,
     hasMongoUri: Boolean(process.env.MONGO_URI || process.env.MONGODB_URI),
-    studio: 'Nilavi Aesthetics & Beauty Studio',
+    studio: 'Nilaviee Aesthetics & Beauty Studio',
     timestamp: new Date().toISOString()
   });
 });
@@ -104,6 +123,8 @@ app.use('/api/reviews', reviewsRouter);
 app.use('/api/crm', crmRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/workshops', workshopsRouter);
+// robots.txt and sitemap.xml (reachable at /robots.txt, /sitemap.xml and under /api)
+app.use('/api', seoRouter);
 
 // 404 handler for API routes
 app.use('/api', (req, res) => {

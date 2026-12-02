@@ -19,7 +19,12 @@ const serviceCategorySchema = new mongoose.Schema({
 const settingsSchema = new mongoose.Schema({
   logoText: {
     type: String,
-    default: 'Nilavi'
+    default: 'Nilaviee'
+  },
+  logoStyle: {
+    font: { type: String, default: 'Cormorant Garamond' },
+    weight: { type: String, default: '600' },
+    design: { type: String, default: 'classic' }
   },
   logoImageUrl: {
     type: String,
@@ -27,19 +32,36 @@ const settingsSchema = new mongoose.Schema({
   },
   heroTagline: {
     type: String,
-    default: 'Aesthetics and beauty studio, Chennai'
+    default: ''
   },
   heroTitle: {
     type: String,
-    default: 'Soft light for skin, hair and nails.'
+    default: ''
   },
   heroSubtitle: {
     type: String,
-    default: 'Gentle, personalized and unhurried treatments planned around your skin, hair care, makeup, and wellness goals.'
+    default: ''
   },
   heroImageUrl: {
     type: String,
     default: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=900&q=80'
+  },
+  websiteDetails: {
+    phoneDisplay: { type: String, default: '+91 63836 43060' },
+    whatsappNumber: { type: String, default: '916383643060' },
+    email: { type: String, default: '' },
+    hours: { type: String, default: 'Every day · 9:30 AM – 9:00 PM' },
+    hoursNote: { type: String, default: 'Open all seven days' },
+    locality: { type: String, default: 'Periyanaickenpalayam' },
+    city: { type: String, default: 'Coimbatore' },
+    region: { type: String, default: 'Tamil Nadu' },
+    address: { type: String, default: 'Periyanaickenpalayam, Coimbatore, Tamil Nadu' },
+    mapsUrl: { type: String, default: '' },
+    mapEmbedUrl: { type: String, default: '' },
+    instagramHandle: { type: String, default: 'nilaviee_asthetics' },
+    instagramUrl: { type: String, default: 'https://www.instagram.com/nilaviee_asthetics/' },
+    facebookHandle: { type: String, default: '' },
+    facebookUrl: { type: String, default: '' }
   },
   serviceCategories: {
     type: [serviceCategorySchema],

@@ -11,6 +11,18 @@
   },
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
+      "source": "/robots.txt",
+      "destination": {
+        "service": "server"
+      }
+    },
+    {
       "source": "/api",
       "destination": {
         "service": "server"

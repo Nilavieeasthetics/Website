@@ -57,9 +57,12 @@ export async function uploadToCloudinary(imageInput, folder = 'nilavi') {
   }
 
   try {
+    // SVG must be stored as an image: as "auto" it can end up as a raw file served as
+    // application/octet-stream, which browsers will not draw in an <img>.
+    const isSvg = /^data:image\/svg\+xml/i.test(imageInput);
     const uploadResult = await cloudinary.uploader.upload(imageInput, {
       folder: folder,
-      resource_type: 'auto'
+      resource_type: isSvg ? 'image' : 'auto'
     });
     console.log('✅ Image uploaded to Cloudinary:', uploadResult.secure_url);
     return uploadResult.secure_url;

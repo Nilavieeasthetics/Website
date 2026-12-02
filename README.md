@@ -29,7 +29,7 @@ A full-stack **MERN** (MongoDB, Express, React, Node.js) web application and stu
 Access exclusively via the private URL: **`http://localhost:5000/admin`** (or `http://localhost:3000/admin` in dev).
 
 - **Modern Executive UI**: Clean professional sans-serif typography (`Inter` / system font), crisp tabular layouts, and a dedicated **left sidebar** replacing the old horizontal top bar.
-- **Redesigned Admin Login Page**: Split-panel layout with ambient branding, username & password icons, password visibility toggle, session memory, and 1-click demo filler.
+- **Admin Login**: a single user ID + password form (no third-party sign-in), checked on the server.
 - **Executive Metrics**:
   - Total Bookings
   - Pending Action count
@@ -131,10 +131,11 @@ This repository is pre-configured for **zero-friction 1-click deployment on Verc
    - **Build Command**: `npm run build`
    - **Output Directory**: `client/dist`
    - **Install Command**: `npm install`
-5. *(Optional)* In **Environment Variables**, set:
-   - `MONGODB_URI`: `mongodb+srv://<username>:<password>@cluster.mongodb.net/nilavi?retryWrites=true&w=majority`
-   - `ADMIN_USER`: custom admin username (defaults to `admin`)
-   - `ADMIN_PASS`: custom admin password (defaults to `nilavi2026`)
+5. In **Environment Variables**, set (all required, see `server/.env.example`):
+   - `MONGO_URI`: your MongoDB connection string
+   - `ADMIN_USER` and `ADMIN_PASS`: the admin user ID and password
+   - `JWT_SECRETE`: a long random string used to sign admin sessions
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`: image uploads
 6. Click **Deploy**.
 
 #### Method 2: Via Vercel CLI
@@ -146,7 +147,14 @@ Follow the interactive prompts to link and deploy.
 
 ---
 
+## 🔎 SEO
+
+- **Set `SITE_URL`** (for example `https://www.yourdomain.com`) in your host's environment variables. It is used for canonical links, social previews, `sitemap.xml` and `robots.txt`.
+- `npm run build` also runs `client/scripts/prerender.mjs`, which writes a page-specific `index.html` (title, description, canonical, Open Graph, JSON-LD) for the home page, services, workshops, contact, booking and every service and workshop. It reads MongoDB through `MONGO_URI`, so new treatments appear in the prerendered pages after the next deploy.
+- `/sitemap.xml` and `/robots.txt` are generated live by the server from the current services and workshops.
+- The admin area and unknown URLs are marked `noindex`.
+- After deploying, submit `https://<your-domain>/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
+
 ## 🔐 Admin & CRM Credentials
 - **Dedicated Admin URL**: `http://localhost:5000/admin` (or `https://<your-vercel-domain>/admin`)
-- **Username**: `admin`
-- **Password**: `nilavi2026`
+- Sign in with the `ADMIN_USER` and `ADMIN_PASS` values from `server/.env` (or your host's environment variables). There is no default password and no Google sign-in.

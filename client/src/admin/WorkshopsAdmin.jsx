@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Plus, X, Pencil, Eye, Copy, Trash2, Lock, Unlock, Globe, EyeOff, Download, Search, Loader2, ImagePlus, MessageCircle, GraduationCap
+  Plus, X, Pencil, Eye, Copy, Trash2, Lock, Unlock, Globe, EyeOff, Download, Search, Loader2, ImagePlus, MessageCircle, GraduationCap,
+  Calendar, Clock, MapPin, Monitor, Users, CheckCircle2, ArrowRight, ChevronDown, Check
 } from 'lucide-react';
 import { adminFetch } from '../lib/api';
 import { openWhatsApp } from '../lib/whatsapp';
 import {
-  STATUS_LABELS, REG_STATUS_LABELS, formatPrice, formatDate, registrationReplyMessage
+  STATUS_LABELS, REG_STATUS_LABELS, formatPrice, formatDate, formatTimeRange, registrationReplyMessage
 } from '../lib/workshops';
 
 const WS_STATUS_OPTIONS = [
@@ -29,10 +30,32 @@ const EMPTY = {
 
 const lines = (t) => String(t || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
+const IMAGE_NAME = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
+const isImageFile = (file) => Boolean(file) && (String(file.type).startsWith('image/') || IMAGE_NAME.test(file.name || ''));
+
+function extractPastedImages(e) {
+  const dt = e.clipboardData;
+  if (!dt) return { files: [], url: '' };
+  const files = [];
+  if (dt.files && dt.files.length) {
+    for (const f of dt.files) { if (isImageFile(f)) files.push(f); }
+  } else if (dt.items) {
+    for (const item of dt.items) {
+      if (item.kind === 'file') {
+        const f = item.getAsFile();
+        if (f && isImageFile(f)) files.push(f);
+      }
+    }
+  }
+  const text = (dt.getData && dt.getData('text/plain') || '').trim();
+  const url = (/^https?:\/\/\S+$/i.test(text) || /^data:image\//i.test(text)) ? text : '';
+  return { files, url };
+}
+
 // Downscale in the browser so uploads stay small whether or not Cloudinary is configured
 function fileToDataUrl(file, max = 1600) {
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith('image/')) { reject(new Error('Please choose an image file.')); return; }
+    if (!isImageFile(file)) { reject(new Error('Please choose an image file.')); return; }
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read the image.'));
     reader.onload = () => {
@@ -50,6 +73,48 @@ function fileToDataUrl(file, max = 1600) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+function ImageDropArea({ onFiles, onUrl, multiple = false, disabled = false, label = 'Drop image, paste (Ctrl+V), or browse', children }) {
+  const [dragging, setDragging] = useState(false);
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragging(false);
+    if (disabled) return;
+    const dropped = [...(e.dataTransfer?.files || [])].filter(isImageFile);
+    if (dropped.length) onFiles(multiple ? dropped : [dropped[0]]);
+  };
+
+  const handlePaste = (e) => {
+    if (disabled) return;
+    const { files, url } = extractPastedImages(e);
+    if (files.length) {
+      e.preventDefault();
+      e.stopPropagation();
+      onFiles(multiple ? files : [files[0]]);
+    } else if (url && onUrl) {
+      e.preventDefault();
+      e.stopPropagation();
+      onUrl(url);
+    }
+  };
+
+  return (
+    <div
+      tabIndex={0}
+      className={`wsa-dropzone ${dragging ? 'is-dragging' : ''}`}
+      onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); if (!disabled) setDragging(true); }}
+      onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (!disabled && !dragging) setDragging(true); }}
+      onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
+      onDrop={handleDrop}
+      onPaste={handlePaste}
+    >
+      {children}
+      {!disabled && <span className="wsa-drop-hint">{dragging ? 'Drop image to upload' : label}</span>}
+    </div>
+  );
 }
 
 function toForm(w) {
@@ -81,7 +146,7 @@ const badge = (status) => (
   <span className={`wsa-badge wsa-${status}`}>{STATUS_LABELS[status] || REG_STATUS_LABELS[status] || status}</span>
 );
 
-export default function WorkshopsAdmin({ onCountChange }) {
+export default function WorkshopsAdmin({ onCountChange, categories = [], onCreateCategory }) {
   const [view, setView] = useState('workshops');
   const [workshops, setWorkshops] = useState([]);
   const [regs, setRegs] = useState([]);
@@ -152,6 +217,18 @@ export default function WorkshopsAdmin({ onCountChange }) {
   };
 
   const workshopOptions = useMemo(() => workshops.map((w) => [w.id, w.title]), [workshops]);
+  const categoryOptions = useMemo(() => {
+    const seen = new Map();
+    (Array.isArray(categories) ? categories : []).forEach((c) => {
+      const name = String(c?.name || '').trim();
+      if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+    });
+    workshops.forEach((w) => {
+      const name = String(w?.category || '').trim();
+      if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+    });
+    return [...seen.values()];
+  }, [categories, workshops]);
 
   return (
     <div className="wsa">
@@ -255,7 +332,15 @@ export default function WorkshopsAdmin({ onCountChange }) {
         </div>
       )}
 
-      {editing && <WorkshopForm initial={editing} onClose={() => setEditing(null)} onSaved={(msg) => { setEditing(null); flash('success', msg); loadWorkshops(); }} />}
+      {editing && (
+        <WorkshopForm
+          initial={editing}
+          categoryOptions={categoryOptions}
+          onCreateCategory={onCreateCategory}
+          onClose={() => setEditing(null)}
+          onSaved={(msg) => { setEditing(null); flash('success', msg); loadWorkshops(); }}
+        />
+      )}
       {detail && <RegistrationModal reg={detail} onClose={() => setDetail(null)} onChanged={(updated) => { setDetail(updated); loadRegs(); loadWorkshops(); }} onError={(m) => flash('error', m)} />}
     </div>
   );
@@ -334,23 +419,403 @@ function RegistrationModal({ reg, onClose, onChanged, onError }) {
   );
 }
 
+/* ------------------------- live workshop preview ------------------------ */
+
+function PreviewFee({ fee, currentFee, currentFeeType }) {
+  if (!currentFee) return <span className="nv-ws-fee-tba">Fee announced soon</span>;
+  const discounted = fee > currentFee;
+  return (
+    <span className="nv-ws-fee">
+      <b>{formatPrice(currentFee)}</b>
+      {discounted && <s>{formatPrice(fee)}</s>}
+      {currentFeeType === 'early_bird' && <em>Early bird</em>}
+    </span>
+  );
+}
+
+function WorkshopPreview({ form, mode, onModeChange }) {
+  const [openFaq, setOpenFaq] = useState(0);
+
+  const today = useMemo(() => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10), []);
+  const fee = Number(form.fee) || 0;
+  const offerFee = Number(form.offerFee) || 0;
+  const earlyBirdFee = Number(form.earlyBirdFee) || 0;
+  const feeState = useMemo(() => {
+    if (earlyBirdFee > 0 && form.earlyBirdUntil && form.earlyBirdUntil >= today) return { amount: earlyBirdFee, type: 'early_bird' };
+    if (offerFee > 0 && offerFee < fee) return { amount: offerFee, type: 'offer' };
+    return { amount: fee, type: 'regular' };
+  }, [fee, offerFee, earlyBirdFee, form.earlyBirdUntil, today]);
+
+  const status = (form.status === 'completed' || (form.date && form.date < today)) ? 'completed' : (form.status || 'upcoming');
+  const canRegister = status === 'registration_open' || status === 'filling_fast';
+  const online = form.deliveryType === 'online';
+  const time = formatTimeRange(form.startTime, form.endTime);
+  const title = form.title?.trim() || 'Untitled Workshop';
+  const maxP = Number(form.maxParticipants) || 0;
+  const seats = form.showSeats && maxP > 0 ? maxP : null;
+
+  const modules = useMemo(() => (form.learningModules || []).filter((m) => m.title || m.description || m.image), [form.learningModules]);
+  const highlights = useMemo(() => lines(form.highlightsText), [form.highlightsText]);
+  const inclusions = useMemo(() => lines(form.inclusionsText), [form.inclusionsText]);
+  const requirements = useMemo(() => lines(form.requirementsText), [form.requirementsText]);
+  const faqs = useMemo(() => (form.faqs || []).filter((q) => q.q || q.a), [form.faqs]);
+  const gallery = Array.isArray(form.galleryImages) ? form.galleryImages : [];
+
+  const locationLabel = online
+    ? `Online${form.online?.platform ? ` · ${form.online.platform}` : ''}`
+    : ([form.venue?.name, form.venue?.city].filter(Boolean).join(', ') || 'Offline');
+
+  const infoRows = [
+    form.date && ['Date', formatDate(form.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })],
+    form.startTime && ['Start time', formatTimeRange(form.startTime, '')],
+    form.endTime && ['End time', formatTimeRange(form.endTime, '')],
+    form.duration && ['Duration', form.duration],
+    ['Format', online ? 'Online workshop' : 'Offline workshop'],
+    form.registrationDeadline && ['Register by', formatDate(form.registrationDeadline)],
+    seats !== null && ['Seats available', String(seats)]
+  ].filter(Boolean);
+
+  return (
+    <div className="wsa-preview-pane">
+      <div className="wsa-preview-bar">
+        <span className={`wsa-preview-vis ${form.published ? 'is-live' : ''}`}>
+          {form.published ? 'Published preview' : 'Draft preview'}
+        </span>
+        <div className="wsa-preview-switch" role="tablist" aria-label="Preview view">
+          <button type="button" role="tab" aria-selected={mode === 'page'} className={mode === 'page' ? 'is-active' : ''} onClick={() => onModeChange('page')}>Full Page</button>
+          <button type="button" role="tab" aria-selected={mode === 'card'} className={mode === 'card' ? 'is-active' : ''} onClick={() => onModeChange('card')}>Listing Card</button>
+        </div>
+      </div>
+
+      <div className="wsa-preview-scroll">
+        <div className="wsa-preview-canvas site-wrapper">
+          {mode === 'card' ? (
+            <div className="wsa-preview-card-stage">
+              <article className="nv-ws-card">
+                <div className="nv-ws-card-media">
+                  {form.coverImage ? <img src={form.coverImage} alt={title} /> : <span className="nv-card-fallback"><img src="/nilavi-gold-logo.png" alt="" /></span>}
+                  {form.date && (
+                    <span className="nv-ws-date">
+                      <b>{formatDate(form.date, { day: 'numeric' })}</b>
+                      <span>{formatDate(form.date, { month: 'short' })}</span>
+                    </span>
+                  )}
+                </div>
+                <div className="nv-ws-card-body">
+                  <div className="nv-ws-tags">
+                    <span className={`nv-status nv-status-${status}`}>{STATUS_LABELS[status] || status}</span>
+                    <span className="nv-format">{online ? <Monitor size={13} /> : <MapPin size={13} />}{online ? 'Online' : 'Offline'}</span>
+                    {form.category && <span className="nv-card-cat">{form.category}</span>}
+                  </div>
+                  <h3 className="nv-card-title">{title}</h3>
+                  {form.shortDescription && <p className="nv-card-desc">{form.shortDescription}</p>}
+                  <ul className="nv-ws-facts">
+                    {form.date && <li><Calendar size={15} />{formatDate(form.date)}</li>}
+                    {(form.duration || time) && <li><Clock size={15} />{[form.duration, time].filter(Boolean).join(' · ')}</li>}
+                    {!online && form.venue?.city && <li><MapPin size={15} />{[form.venue.name, form.venue.city].filter(Boolean).join(', ')}</li>}
+                    {seats !== null && canRegister && <li><Users size={15} />{seats} {seats === 1 ? 'seat' : 'seats'} left</li>}
+                  </ul>
+                  <div className="nv-card-foot">
+                    <PreviewFee fee={fee} currentFee={feeState.amount} currentFeeType={feeState.type} />
+                    <span className="nv-link">View Details <ArrowRight size={15} /></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          ) : (
+            <div className="nv-page">
+              <section className="nv-ws-detail-hero">
+                <div className="nv-wrap nv-detail-grid">
+                  <div className="nv-detail-copy">
+                    <span className="nv-back nv-back-light">All workshops</span>
+                    <div className="nv-ws-tags">
+                      <span className={`nv-status nv-status-${status}`}>{STATUS_LABELS[status] || status}</span>
+                      <span className="nv-format">{online ? <Monitor size={13} /> : <MapPin size={13} />}{online ? 'Online' : 'Offline'}</span>
+                      {form.category && <span className="nv-card-cat nv-card-cat-light">{form.category}</span>}
+                    </div>
+                    <h1 className="nv-ws-title nv-ws-title-sm">{title}</h1>
+                    {form.shortDescription && <p className="nv-ws-lead">{form.shortDescription}</p>}
+                    <ul className="nv-ws-facts nv-ws-facts-light">
+                      {form.date && <li><Calendar size={16} />{formatDate(form.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</li>}
+                      {(time || form.duration) && <li><Clock size={16} />{[time, form.duration].filter(Boolean).join(' · ')}</li>}
+                      <li>{online ? <Monitor size={16} /> : <MapPin size={16} />}{locationLabel}</li>
+                    </ul>
+                    <div className="nv-ws-price">
+                      <PreviewFee fee={fee} currentFee={feeState.amount} currentFeeType={feeState.type} />
+                    </div>
+                    <div className="nv-hero-actions">
+                      <button type="button" className="nv-btn nv-btn-gold" disabled={!canRegister}>
+                        {canRegister ? 'Register Now' : (STATUS_LABELS[status] || status)}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="nv-detail-media nv-ws-detail-media">
+                    {form.coverImage ? <img src={form.coverImage} alt={title} /> : <div className="nv-hero-placeholder"><img src="/nilavi-gold-brand.png" alt="" /></div>}
+                  </div>
+                </div>
+              </section>
+
+              {form.description && (
+                <section className="nv-section">
+                  <div className="nv-wrap nv-narrow">
+                    <span className="nv-eyebrow">About the workshop</span>
+                    <div className="nv-prose">{form.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}</div>
+                  </div>
+                </section>
+              )}
+
+              {modules.length > 0 && (
+                <section className="nv-section nv-section-blush">
+                  <div className="nv-wrap">
+                    <div className="nv-section-head"><div><span className="nv-eyebrow">Curriculum</span><h2 className="nv-h2">What you’ll <em>learn.</em></h2></div></div>
+                    <ol className="nv-modules">
+                      {modules.map((m, i) => (
+                        <li key={i} className="nv-module">
+                          <span className="nv-module-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                          {m.image && <img src={m.image} alt="" />}
+                          <h3>{m.title || `Module ${i + 1}`}</h3>
+                          {m.description && <p>{m.description}</p>}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </section>
+              )}
+
+              {(highlights.length > 0 || inclusions.length > 0 || requirements.length > 0) && (
+                <section className="nv-section">
+                  <div className="nv-wrap nv-lists">
+                    {[['Highlights', highlights], ['What’s included', inclusions], ['What you’ll need', requirements]].map(([heading, arr]) => arr.length > 0 && (
+                      <div key={heading}>
+                        <h2 className="nv-h3">{heading}</h2>
+                        <ul className="nv-checks">{arr.map((x, i) => <li key={i}><CheckCircle2 size={18} strokeWidth={1.5} /><span>{x}</span></li>)}</ul>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="nv-section nv-section-blush">
+                <div className="nv-wrap nv-info-grid">
+                  <div>
+                    <span className="nv-eyebrow">Workshop information</span>
+                    <dl className="nv-info">
+                      {infoRows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+                      <div><dt>Fee</dt><dd><PreviewFee fee={fee} currentFee={feeState.amount} currentFeeType={feeState.type} /></dd></div>
+                    </dl>
+                  </div>
+                  <div className="nv-venue">
+                    {online ? (
+                      <>
+                        <h2 className="nv-h3"><Monitor size={20} /> Online session</h2>
+                        {form.online?.platform && <p><b>Platform:</b> {form.online.platform}</p>}
+                        {form.online?.sessionInfo && <p>{form.online.sessionInfo}</p>}
+                        <p className="nv-note">Joining details are shared privately with confirmed participants.</p>
+                      </>
+                    ) : (
+                      <>
+                        <h2 className="nv-h3"><MapPin size={20} /> Venue</h2>
+                        {form.venue?.name && <p><b>{form.venue.name}</b></p>}
+                        {form.venue?.address && <p>{form.venue.address}</p>}
+                        {form.venue?.city && <p>{form.venue.city}</p>}
+                      </>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {gallery.length > 0 && (
+                <section className="nv-section">
+                  <div className="nv-wrap">
+                    <div className="nv-ws-gallery">{gallery.map((src, i) => <img key={i} src={src} alt={`${title} photo ${i + 1}`} />)}</div>
+                  </div>
+                </section>
+              )}
+
+              {faqs.length > 0 && (
+                <section className="nv-section">
+                  <div className="nv-wrap nv-narrow">
+                    <h2 className="nv-h2 nv-center-text">Frequently asked <em>questions</em></h2>
+                    <div className="nv-faqs">
+                      {faqs.map((q, i) => (
+                        <div key={i} className={`nv-faq ${openFaq === i ? 'is-open' : ''}`}>
+                          <button type="button" aria-expanded={openFaq === i} onClick={() => setOpenFaq(openFaq === i ? -1 : i)}>
+                            <span>{q.q || 'Question'}</span><ChevronDown size={18} />
+                          </button>
+                          {openFaq === i && <p>{q.a}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------------------- workshop form -------------------------- */
+
+function CategoryPicker({ value, options = [], onChange, onCreate }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [creating, setCreating] = useState(false);
+  const wrapRef = useRef(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    setQuery('');
+    const t = setTimeout(() => inputRef.current?.focus(), 10);
+    const onDown = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const q = query.trim();
+  const filtered = options.filter((c) => c.toLowerCase().includes(q.toLowerCase()));
+  const exactExists = options.some((c) => c.toLowerCase() === q.toLowerCase());
+
+  const handleCreate = async () => {
+    if (!q || creating) return;
+    setCreating(true);
+    try {
+      const created = onCreate ? await onCreate(q) : null;
+      onChange(created?.name || q);
+      setOpen(false);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <div className="pro-custom-dropdown-wrap wsa-cat-select" ref={wrapRef}>
+      <button
+        type="button"
+        className={`pro-custom-dropdown-trigger wsa-cat-trigger ${open ? 'open' : ''}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={value ? '' : 'wsa-cat-placeholder'}>{value || 'Select or create category'}</span>
+        <ChevronDown size={14} style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s ease', color: 'var(--adm-text-secondary)', flexShrink: 0 }} />
+      </button>
+
+      {open && (
+        <div className="pro-custom-dropdown-menu wsa-cat-menu" role="listbox">
+          <div className="wsa-cat-search-box">
+            <Search size={13} style={{ color: 'var(--adm-text-secondary)', flexShrink: 0 }} />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              placeholder="Search or type new category..."
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && q && !exactExists) {
+                  e.preventDefault();
+                  handleCreate();
+                }
+              }}
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} aria-label="Clear search">
+                <X size={12} />
+              </button>
+            )}
+          </div>
+
+          <div className="pro-custom-dropdown-scroll wsa-cat-scroll">
+            {value && !q && (
+              <button
+                type="button"
+                className="pro-custom-dropdown-item wsa-cat-clear"
+                onClick={() => { onChange(''); setOpen(false); }}
+              >
+                <span>Clear category</span>
+              </button>
+            )}
+            {filtered.length === 0 && !q ? (
+              <div className="wsa-cat-empty">No categories yet — type to create one</div>
+            ) : (
+              filtered.map((name) => {
+                const active = value && value.toLowerCase() === name.toLowerCase();
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    className={`pro-custom-dropdown-item ${active ? 'active' : ''}`}
+                    onClick={() => { onChange(name); setOpen(false); }}
+                  >
+                    <span className="wsa-cat-item-label">
+                      {active ? <Check size={13} style={{ color: 'var(--adm-primary)', flexShrink: 0 }} /> : <span className="wsa-cat-spacer" />}
+                      <span>{name}</span>
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {(!q || !exactExists) && (
+            <button
+              type="button"
+              className="pro-custom-dropdown-item wsa-cat-create"
+              disabled={creating}
+              onClick={() => {
+                if (!q) {
+                  inputRef.current?.focus();
+                  return;
+                }
+                handleCreate();
+              }}
+            >
+              <span className="wsa-cat-item-label">
+                <Plus size={13} />
+                <span>{creating ? `Creating "${q}"…` : (q ? `Create "${q}"` : 'Create new category (type above)')}</span>
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Module-level so inputs keep focus between keystrokes
 function Field({ label, children, hint }) {
   return (<div className="pro-form-group"><label className="pro-form-label">{label}</label>{children}{hint && <p className="wsa-hint">{hint}</p>}</div>);
 }
 
-function WorkshopForm({ initial, onClose, onSaved }) {
+function WorkshopForm({ initial, categoryOptions = [], onCreateCategory, onClose, onSaved }) {
   const [f, setF] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [showPreview, setShowPreview] = useState(true);
+  const [previewMode, setPreviewMode] = useState('page');
+  const [mobileTab, setMobileTab] = useState('edit');
   const isEdit = Boolean(initial.id);
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const setIn = (g, k) => (e) => setF((p) => ({ ...p, [g]: { ...p[g], [k]: e.target.value } }));
 
   const pickImage = async (file, apply) => {
     try { apply(await fileToDataUrl(file)); } catch (e) { setError(e.message); }
+  };
+  const pickMany = async (files, apply) => {
+    const urls = [];
+    for (const file of files) {
+      try { urls.push(await fileToDataUrl(file)); } catch (er) { setError(er.message); }
+    }
+    if (urls.length) apply(urls);
   };
   const updateItem = (key, i, patch) => setF((p) => ({ ...p, [key]: p[key].map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
 
@@ -372,40 +837,76 @@ function WorkshopForm({ initial, onClose, onSaved }) {
 
   return (
     <div className="pro-modal-backdrop" onClick={onClose}>
-      <div className="pro-modal-card wsa-form-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={isEdit ? 'Edit workshop' : 'New workshop'}>
+      <div className={`pro-modal-card wsa-form-card ${showPreview ? 'has-preview' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={isEdit ? 'Edit workshop' : 'New workshop'}>
         <div className="pro-modal-header">
           <div><h3>{isEdit ? 'Edit Workshop' : 'New Workshop'}</h3><p>Published workshops appear on the website automatically.</p></div>
-          <button className="pro-modal-close" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <div className="wsa-modal-head-actions">
+            <button type="button" className="pro-btn pro-btn-secondary pro-btn-sm wsa-preview-toggle" onClick={() => setShowPreview((v) => !v)}>
+              <Eye size={14} /><span>{showPreview ? 'Hide Preview' : 'Show Preview'}</span>
+            </button>
+            <button className="pro-modal-close" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          </div>
         </div>
-        <form onSubmit={submit}>
-          <div className="pro-modal-body wsa-form-body">
+        {showPreview && (
+          <div className="wsa-mobile-tabs" role="tablist" aria-label="Editor view">
+            <button type="button" role="tab" aria-selected={mobileTab === 'edit'} className={mobileTab === 'edit' ? 'is-active' : ''} onClick={() => setMobileTab('edit')}>
+              <Pencil size={13} /><span>Edit Details</span>
+            </button>
+            <button type="button" role="tab" aria-selected={mobileTab === 'preview'} className={mobileTab === 'preview' ? 'is-active' : ''} onClick={() => setMobileTab('preview')}>
+              <Eye size={13} /><span>Live Preview</span>
+            </button>
+          </div>
+        )}
+        <form className="wsa-form-shell" onSubmit={submit}>
+          <div className={`wsa-split ${showPreview ? 'has-preview' : ''} mobile-${mobileTab}`}>
+            <div className="pro-modal-body wsa-form-body">
             <h4 className="wsa-sec">Basic information</h4>
             <div className="pro-form-row">
               <Field label="Title *"><input className="pro-input" value={f.title} onChange={set('title')} required /></Field>
               <Field label="Slug" hint="Used in the web address. Leave blank to generate it."><input className="pro-input" value={f.slug} onChange={set('slug')} placeholder="saree-draping-workshop" /></Field>
             </div>
             <div className="pro-form-row">
-              <Field label="Category"><input className="pro-input" value={f.category} onChange={set('category')} placeholder="e.g. Saree Draping" /></Field>
+              <Field label="Category">
+                <CategoryPicker
+                  value={f.category}
+                  options={categoryOptions}
+                  onChange={(val) => setF((p) => ({ ...p, category: val }))}
+                  onCreate={onCreateCategory}
+                />
+              </Field>
               <Field label="Duration"><input className="pro-input" value={f.duration} onChange={set('duration')} placeholder="e.g. 3 hours" /></Field>
             </div>
             <Field label="Short description"><textarea className="pro-input" rows={2} maxLength={400} value={f.shortDescription} onChange={set('shortDescription')} /></Field>
             <Field label="Full description"><textarea className="pro-input" rows={5} value={f.description} onChange={set('description')} /></Field>
             <Field label="Cover image">
-              <div className="wsa-img-row">
-                {f.coverImage && <img src={f.coverImage} alt="Cover preview" className="wsa-thumb" />}
-                <label className="pro-btn pro-btn-secondary pro-btn-sm"><ImagePlus size={14} /><span>{f.coverImage ? 'Change' : 'Upload'}</span>
-                  <input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && pickImage(e.target.files[0], (u) => setF((p) => ({ ...p, coverImage: u })))} /></label>
-                {f.coverImage && <button type="button" className="pro-btn pro-btn-secondary pro-btn-sm" onClick={() => setF({ ...f, coverImage: '' })}>Remove</button>}
-              </div>
+              <ImageDropArea
+                onFiles={(files) => files[0] && pickImage(files[0], (u) => setF((p) => ({ ...p, coverImage: u })))}
+                onUrl={(url) => setF((p) => ({ ...p, coverImage: url }))}
+              >
+                <div className="wsa-img-row">
+                  {f.coverImage && <img src={f.coverImage} alt="Cover preview" className="wsa-thumb" />}
+                  <label className="pro-btn pro-btn-secondary pro-btn-sm"><ImagePlus size={14} /><span>{f.coverImage ? 'Change' : 'Upload'}</span>
+                    <input type="file" accept="image/*" hidden onChange={(e) => { e.target.files[0] && pickImage(e.target.files[0], (u) => setF((p) => ({ ...p, coverImage: u }))); e.target.value = ''; }} /></label>
+                  {f.coverImage && <button type="button" className="pro-btn pro-btn-secondary pro-btn-sm" onClick={() => setF({ ...f, coverImage: '' })}>Remove</button>}
+                </div>
+              </ImageDropArea>
             </Field>
             <Field label={`Gallery images (${f.galleryImages.length}/8)`}>
-              <div className="wsa-img-row">
-                {f.galleryImages.map((src, i) => (
-                  <span key={i} className="wsa-thumb-wrap"><img src={src} alt={`Gallery ${i + 1}`} className="wsa-thumb" /><button type="button" aria-label="Remove image" onClick={() => setF({ ...f, galleryImages: f.galleryImages.filter((_, j) => j !== i) })}><X size={12} /></button></span>
-                ))}
-                {f.galleryImages.length < 8 && <label className="pro-btn pro-btn-secondary pro-btn-sm"><ImagePlus size={14} /><span>Add</span>
-                  <input type="file" accept="image/*" multiple hidden onChange={async (e) => { const files = [...e.target.files].slice(0, 8 - f.galleryImages.length); const urls = []; for (const file of files) { try { urls.push(await fileToDataUrl(file)); } catch (er) { setError(er.message); } } setF((p) => ({ ...p, galleryImages: [...p.galleryImages, ...urls] })); e.target.value = ''; }} /></label>}
-              </div>
+              <ImageDropArea
+                multiple
+                disabled={f.galleryImages.length >= 8}
+                label="Drop images, paste (Ctrl+V), or click Add (max 8)"
+                onFiles={(files) => pickMany(files.slice(0, 8 - f.galleryImages.length), (urls) => setF((p) => ({ ...p, galleryImages: [...p.galleryImages, ...urls] })))}
+                onUrl={(url) => setF((p) => ({ ...p, galleryImages: p.galleryImages.length < 8 ? [...p.galleryImages, url] : p.galleryImages }))}
+              >
+                <div className="wsa-img-row">
+                  {f.galleryImages.map((src, i) => (
+                    <span key={i} className="wsa-thumb-wrap"><img src={src} alt={`Gallery ${i + 1}`} className="wsa-thumb" /><button type="button" aria-label="Remove image" onClick={() => setF({ ...f, galleryImages: f.galleryImages.filter((_, j) => j !== i) })}><X size={12} /></button></span>
+                  ))}
+                  {f.galleryImages.length < 8 && <label className="pro-btn pro-btn-secondary pro-btn-sm"><ImagePlus size={14} /><span>Add</span>
+                    <input type="file" accept="image/*" multiple hidden onChange={(e) => { pickMany([...e.target.files].slice(0, 8 - f.galleryImages.length), (urls) => setF((p) => ({ ...p, galleryImages: [...p.galleryImages, ...urls] }))); e.target.value = ''; }} /></label>}
+                </div>
+              </ImageDropArea>
             </Field>
 
             <h4 className="wsa-sec">Schedule</h4>
@@ -471,12 +972,17 @@ function WorkshopForm({ initial, onClose, onSaved }) {
                     <input className="pro-input" placeholder="Module title" value={m.title} onChange={(e) => updateItem('learningModules', i, { title: e.target.value })} />
                     <button type="button" className="pro-btn-action delete" aria-label="Remove module" onClick={() => setF({ ...f, learningModules: f.learningModules.filter((_, j) => j !== i) })}><Trash2 size={13} /></button></div>
                   <textarea className="pro-input" rows={2} placeholder="Description (optional)" value={m.description} onChange={(e) => updateItem('learningModules', i, { description: e.target.value })} />
-                  <div className="wsa-img-row">
-                    {m.image && <img src={m.image} alt="" className="wsa-thumb" />}
-                    <label className="pro-btn pro-btn-secondary pro-btn-sm"><ImagePlus size={14} /><span>{m.image ? 'Change image' : 'Add image'}</span>
-                      <input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && pickImage(e.target.files[0], (u) => updateItem('learningModules', i, { image: u }))} /></label>
-                    {m.image && <button type="button" className="pro-btn pro-btn-secondary pro-btn-sm" onClick={() => updateItem('learningModules', i, { image: '' })}>Remove image</button>}
-                  </div>
+                  <ImageDropArea
+                    onFiles={(files) => files[0] && pickImage(files[0], (u) => updateItem('learningModules', i, { image: u }))}
+                    onUrl={(url) => updateItem('learningModules', i, { image: url })}
+                  >
+                    <div className="wsa-img-row">
+                      {m.image && <img src={m.image} alt="" className="wsa-thumb" />}
+                      <label className="pro-btn pro-btn-secondary pro-btn-sm"><ImagePlus size={14} /><span>{m.image ? 'Change image' : 'Add image'}</span>
+                        <input type="file" accept="image/*" hidden onChange={(e) => { e.target.files[0] && pickImage(e.target.files[0], (u) => updateItem('learningModules', i, { image: u })); e.target.value = ''; }} /></label>
+                      {m.image && <button type="button" className="pro-btn pro-btn-secondary pro-btn-sm" onClick={() => updateItem('learningModules', i, { image: '' })}>Remove image</button>}
+                    </div>
+                  </ImageDropArea>
                 </div>
               ))}
               <button type="button" className="pro-btn pro-btn-secondary pro-btn-sm" onClick={() => setF({ ...f, learningModules: [...f.learningModules, { title: '', description: '', image: '' }] })}><Plus size={14} /><span>Add module</span></button>
@@ -507,6 +1013,10 @@ function WorkshopForm({ initial, onClose, onSaved }) {
               </Field>
             </div>
             {error && <p className="wsa-error" role="alert">{error}</p>}
+            </div>
+            {showPreview && (
+              <WorkshopPreview form={f} mode={previewMode} onModeChange={setPreviewMode} />
+            )}
           </div>
           <div className="pro-modal-footer">
             <button type="button" className="pro-btn pro-btn-secondary" onClick={onClose}>Cancel</button>

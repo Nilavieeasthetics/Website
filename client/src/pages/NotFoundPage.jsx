@@ -1,39 +1,28 @@
-import React from 'react';
-import { Sparkles, ArrowLeft, Home, Scissors } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Home, ArrowRight } from 'lucide-react';
+import { setPageMeta } from '../lib/seo';
 
 export default function NotFoundPage({ onNavigate }) {
-  return (
-    <div className="not-found-page-wrap">
-      <div className="wrap">
-        <div className="not-found-card">
-          <div className="not-found-crest">
-            <Sparkles size={32} />
-          </div>
-          <span className="not-found-code">404</span>
-          <h1>Page Not Found</h1>
-          <p>
-            The page you are looking for may have been moved, renamed, or is temporarily unavailable.
-          </p>
+  // Unknown URLs must not be indexed (the app answers them with the normal shell)
+  useEffect(() => {
+    setPageMeta({ title: 'Page not found | Nilaviee', description: 'This page could not be found.', noindex: true });
+  }, []);
 
-          <div className="not-found-actions">
-            <button
-              className="btn btn-gold"
-              onClick={() => onNavigate('/')}
-            >
-              <Home size={15} />
-              <span>Return to Homepage</span>
-            </button>
-            <button
-              className="btn btn-secondary"
-              onClick={() => onNavigate('/services')}
-            >
-              <Scissors size={15} />
-              <span>Explore Services</span>
-            </button>
-          </div>
+  return (
+    <section className="nv-section">
+      <div className="nv-wrap nv-notfound">
+        <span className="nv-eyebrow">404</span>
+        <h1 className="nv-page-title">Page not <em>found</em></h1>
+        <p className="nv-page-lead">The page you are looking for may have moved or no longer exists.</p>
+        <div className="nv-hero-actions">
+          <button type="button" className="nv-btn nv-btn-primary" onClick={() => onNavigate('/')}>
+            <Home size={16} /><span>Back to home</span>
+          </button>
+          <button type="button" className="nv-textlink" onClick={() => onNavigate('/services')}>
+            <span>Explore services</span><ArrowRight size={16} />
+          </button>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
-

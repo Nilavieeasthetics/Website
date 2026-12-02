@@ -7,7 +7,7 @@ export default function Ritual() {
         <div className="head is-centered">
           <div>
             <span className="section-eyebrow is-centered">Four Unhurried Steps</span>
-            <h2 className="rv">The நிலவி <em>ritual</em></h2>
+            <h2 className="rv">The நிலவீ <em>ritual</em></h2>
             <p className="lead rv d1">
               Every visit is thoughtful and personalized, designed for relaxation and noticeable results.
             </p>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   LayoutDashboard,
   Inbox,
@@ -60,7 +60,6 @@ import {
   UserCheck,
   Bell,
   PanelLeftClose,
-  PanelLeftOpen,
   BarChart3,
   CheckSquare,
   Square
@@ -70,6 +69,11 @@ import { bookingTemplates, clientGreetingMessage, leadFollowUpMessage, openWhats
 import DashboardOverview from './DashboardOverview';
 import CustomerProfile from './CustomerProfile';
 import WorkshopsAdmin from './WorkshopsAdmin';
+import { HERO_DEFAULTS, cleanCopy } from '../lib/siteCopy';
+import { STUDIO, WHATSAPP_NUMBER, buildMapsEmbedUrl, isSafeHttpUrl, extractIframeSrc, formatPhoneDisplay, normalizeWaDigits } from '../lib/studio';
+import { LOGO_FONTS, LOGO_WEIGHTS, LOGO_DESIGNS, SINGLE_WEIGHT_FONTS, DEFAULT_LOGO_STYLE, resolveLogoStyle } from '../lib/brandStyle';
+import '../admin.css';
+import '../admin-revamp.css';
 
 // Today's date in the browser's timezone (toISOString() would give the UTC date)
 const todayLocal = () => {
@@ -77,6 +81,25 @@ const todayLocal = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+// Reads an image file into a data URL. SVG files are always labelled image/svg+xml,
+// because some browsers report them with an empty type, which would break the upload.
+const IMAGE_NAME = /\.(svg|png|jpe?g|webp|gif|avif|ico)$/i;
+const isImageFile = (file) => Boolean(file) && (String(file.type).startsWith('image/') || IMAGE_NAME.test(file.name || ''));
+const isSvgFile = (file) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '');
+function readImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      let url = String(reader.result || '');
+      if (isSvgFile(file) && !url.startsWith('data:image/svg+xml')) {
+        url = url.replace(/^data:[^,]*,/, 'data:image/svg+xml;base64,');
+      }
+      resolve(url);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 // Professional Drag & Drop Image Upload Zone Component
 function ImageDropzone({
   onImageSelected,
@@ -92,7 +115,8 @@ function ImageDropzone({
   fallbackHint = 'Drag & drop custom photo or click to browse',
   onRemove = null,
   previewHeight = 65,
-  previewWidth = 85
+  previewWidth = 85,
+  previewFit = 'cover'
 }) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
@@ -118,16 +142,30 @@ function ImageDropzone({
 
   const processFile = (file) => {
     if (!file) return;
-    const isImage = file.type.startsWith('image/') || /\.(svg|png|jpe?g|webp|gif|avif|ico)$/i.test(file.name || '');
-    if (!isImage) {
+    if (!isImageFile(file)) {
       alert('Please upload a valid image file (SVG, PNG, JPG, WebP, GIF, ICO).');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      onImageSelected(uploadEvent.target.result);
-    };
-    reader.readAsDataURL(file);
+    readImageFile(file).then(onImageSelected).catch(() => alert('That file could not be read.'));
+  };
+
+  const handlePaste = (e) => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    const files = dt.files?.length ? [...dt.files] : [...(dt.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+    const imgFile = files.find(isImageFile);
+    if (imgFile) {
+      e.preventDefault();
+      e.stopPropagation();
+      processFile(imgFile);
+      return;
+    }
+    const text = (dt.getData?.('text/plain') || '').trim();
+    if (/^https?:\/\/\S+$/i.test(text) || /^data:image\//i.test(text)) {
+      e.preventDefault();
+      e.stopPropagation();
+      onImageSelected(text);
+    }
   };
 
   const handleDrop = (e) => {
@@ -151,11 +189,13 @@ function ImageDropzone({
   if (previewUrl) {
     return (
       <div
+        tabIndex={0}
         className={`pro-dropzone ${isDragging ? 'dragging' : ''}`}
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
+        onPaste={handlePaste}
         style={{
           display: 'flex',
           flexDirection: 'row',
@@ -174,7 +214,9 @@ function ImageDropzone({
           style={{
             width: previewWidth,
             height: previewHeight,
-            objectFit: 'cover',
+            objectFit: previewFit,
+            background: previewFit === 'contain' ? '#fff' : undefined,
+            padding: previewFit === 'contain' ? 4 : undefined,
             borderRadius: 'var(--adm-radius-sm)',
             border: '1px solid var(--adm-border)',
             flexShrink: 0
@@ -224,11 +266,13 @@ function ImageDropzone({
   if (fallbackUrl) {
     return (
       <div
+        tabIndex={0}
         className={`pro-dropzone ${isDragging ? 'dragging' : ''}`}
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
+        onPaste={handlePaste}
         onClick={() => fileInputRef.current?.click()}
         style={{
           display: 'flex',
@@ -283,11 +327,13 @@ function ImageDropzone({
 
   return (
     <div
+      tabIndex={0}
       className={`pro-dropzone ${isDragging ? 'dragging' : ''}`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      onPaste={handlePaste}
       onClick={() => fileInputRef.current?.click()}
       style={{ minHeight }}
     >
@@ -329,18 +375,36 @@ function MediaDropCard({
     setIsDragging(false);
     const file = e.dataTransfer?.files?.[0];
     if (file) {
-      if (!file.type.startsWith('image/')) {
-        alert('Please upload a valid image file (PNG, JPG, WebP).');
+      if (!isImageFile(file)) {
+        alert('Please upload a valid image file (PNG, JPG, SVG, WebP).');
         return;
       }
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => onImageSelected(uploadEvent.target.result);
-      reader.readAsDataURL(file);
+      readImageFile(file).then(onImageSelected).catch(() => alert('That file could not be read.'));
+    }
+  };
+
+  const handlePaste = (e) => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    const files = dt.files?.length ? [...dt.files] : [...(dt.items || [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+    const imgFile = files.find(isImageFile);
+    if (imgFile) {
+      e.preventDefault();
+      e.stopPropagation();
+      readImageFile(imgFile).then(onImageSelected).catch(() => alert('That file could not be read.'));
+      return;
+    }
+    const text = (dt.getData?.('text/plain') || '').trim();
+    if (/^https?:\/\/\S+$/i.test(text) || /^data:image\//i.test(text)) {
+      e.preventDefault();
+      e.stopPropagation();
+      onImageSelected(text);
     }
   };
 
   return (
     <div
+      tabIndex={0}
       className={`pro-media-card ${isDragging ? 'dragging' : ''}`}
       onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }}
       onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }}
@@ -351,6 +415,7 @@ function MediaDropCard({
         setIsDragging(false);
       }}
       onDrop={handleDrop}
+      onPaste={handlePaste}
       style={{ display: 'flex', flexDirection: 'column', position: 'relative' }}
     >
       {children}
@@ -386,15 +451,11 @@ function MediaDropCard({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept="image/*,.svg,.png,.jpg,.jpeg,.webp"
           style={{ display: 'none' }}
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) {
-              const reader = new FileReader();
-              reader.onload = (uploadEvent) => onImageSelected(uploadEvent.target.result);
-              reader.readAsDataURL(file);
-            }
+            if (file) readImageFile(file).then(onImageSelected).catch(() => alert('That file could not be read.'));
             if (e.target) e.target.value = '';
           }}
         />
@@ -615,6 +676,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
   const [analytics, setAnalytics] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState('');
+  const [dataVersion, setDataVersion] = useState(0);
 
   // Small status message shown at the bottom of the screen
   const [toast, setToast] = useState(null);
@@ -659,12 +721,30 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
   const [services, setServices] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [siteSettings, setSiteSettings] = useState({
-    logoText: 'Nilavi',
+    logoText: 'Nilaviee',
+    logoStyle: { ...DEFAULT_LOGO_STYLE },
     logoImageUrl: '',
-    heroTagline: 'Aesthetics and beauty studio, Chennai',
-    heroTitle: 'Soft light for skin, hair and nails.',
-    heroSubtitle: 'Gentle, personalized and unhurried treatments planned around your skin, hair care, makeup, and wellness goals.',
+    heroTagline: '',
+    heroTitle: '',
+    heroSubtitle: '',
     heroImageUrl: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=900&q=80',
+    websiteDetails: {
+      phoneDisplay: STUDIO.phoneDisplay,
+      whatsappNumber: WHATSAPP_NUMBER,
+      email: STUDIO.email || '',
+      hours: STUDIO.hours,
+      hoursNote: STUDIO.hoursNote,
+      locality: STUDIO.locality,
+      city: STUDIO.city,
+      region: STUDIO.region,
+      address: STUDIO.address,
+      mapsUrl: '',
+      mapEmbedUrl: '',
+      instagramHandle: STUDIO.instagramHandle,
+      instagramUrl: STUDIO.instagram || '',
+      facebookHandle: '',
+      facebookUrl: ''
+    },
     serviceCategories: [],
     servicesImages: {},
     galleryImages: [
@@ -771,11 +851,14 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
   const [showNewCustomerModal, setShowNewCustomerModal] = useState(false);
   const [showNewServiceModal, setShowNewServiceModal] = useState(false);
   const [showNewCategoryModal, setShowNewCategoryModal] = useState(false);
+  const [editingCategory, setEditingCategory] = useState(null);
   const [showNewReviewModal, setShowNewReviewModal] = useState(false);
   const [editingBooking, setEditingBooking] = useState(null);
   const [editingService, setEditingService] = useState(null);
   const [waModalBooking, setWaModalBooking] = useState(null);
   const [mediaSavedSuccess, setMediaSavedSuccess] = useState(false);
+  const [websiteCheckResults, setWebsiteCheckResults] = useState(null);
+  const [checkingWebsite, setCheckingWebsite] = useState(false);
   const [savingAction, setSavingAction] = useState(null);
 
   // Dynamic Category Creation
@@ -785,24 +868,23 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     description: ''
   });
 
-  const handleCreateCategory = async (e) => {
-    if (e) e.preventDefault();
-    if (!newCategoryForm.name.trim()) {
+  const saveNewCategory = useCallback(async ({ name, image = '', description = '' }) => {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) {
       notify('Category name is required.', 'error');
-      return;
+      return null;
     }
-    const slug = newCategoryForm.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `cat-${Date.now()}`;
+    const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `cat-${Date.now()}`;
+    const currentCats = Array.isArray(siteSettings.serviceCategories) ? [...siteSettings.serviceCategories] : [];
+    const existing = currentCats.find(c => c.id === slug || (c.name && c.name.toLowerCase() === cleanName.toLowerCase()));
+    if (existing) return existing;
+
     const newCatItem = {
       id: slug,
-      name: newCategoryForm.name.trim(),
-      image: newCategoryForm.image || 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1000&q=85',
-      description: newCategoryForm.description || ''
+      name: cleanName,
+      image: image || 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1000&q=85',
+      description: description || ''
     };
-    const currentCats = Array.isArray(siteSettings.serviceCategories) ? [...siteSettings.serviceCategories] : [];
-    if (currentCats.some(c => c.id === slug)) {
-      notify('A category with this name or key already exists.', 'error');
-      return;
-    }
     const updatedCats = [...currentCats, newCatItem];
     const newSettings = {
       ...siteSettings,
@@ -813,21 +895,109 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       }
     };
 
-    setSavingAction('create-category');
+    setSiteSettings(newSettings);
     try {
-      setSiteSettings(newSettings);
       await adminFetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newSettings)
       });
-      setShowNewCategoryModal(false);
-      setNewCategoryForm({ name: '', image: '', description: '' });
-      notify(`Category "${newCatItem.name}" saved to MongoDB successfully!`, 'success');
+      notify(`Category "${newCatItem.name}" added and saved!`, 'success');
     } catch {
       notify(`Category "${newCatItem.name}" added. Click "Save Media Changes" to persist.`, 'success');
+    }
+    return newCatItem;
+  }, [siteSettings]);
+
+  const handleCreateCategory = async (e) => {
+    if (e) e.preventDefault();
+    if (!newCategoryForm.name.trim()) {
+      notify('Category name is required.', 'error');
+      return;
+    }
+    const slug = newCategoryForm.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `cat-${Date.now()}`;
+    const currentCats = Array.isArray(siteSettings.serviceCategories) ? siteSettings.serviceCategories : [];
+    if (currentCats.some(c => c.id === slug)) {
+      notify('A category with this name or key already exists.', 'error');
+      return;
+    }
+
+    setSavingAction('create-category');
+    try {
+      await saveNewCategory(newCategoryForm);
       setShowNewCategoryModal(false);
       setNewCategoryForm({ name: '', image: '', description: '' });
+    } finally {
+      setSavingAction(null);
+    }
+  };
+
+  const openEditCategory = (cat) => {
+    if (!cat) return;
+    setEditingCategory({
+      id: cat.id,
+      name: cat.name || '',
+      description: cat.description || '',
+      image: cat.image || siteSettings.servicesImages?.[cat.id] || ''
+    });
+  };
+
+  const handleUpdateCategory = async (e) => {
+    if (e) e.preventDefault();
+    if (!editingCategory) return;
+    const cleanName = String(editingCategory.name || '').trim();
+    if (!cleanName) {
+      notify('Category name is required.', 'error');
+      return;
+    }
+
+    const currentCats = Array.isArray(siteSettings.serviceCategories) ? [...siteSettings.serviceCategories] : [];
+    const duplicate = currentCats.find(
+      c => c.id !== editingCategory.id && c.name && c.name.toLowerCase().trim() === cleanName.toLowerCase()
+    );
+    if (duplicate) {
+      notify('Another category with this name already exists.', 'error');
+      return;
+    }
+
+    const updatedCats = currentCats.map(c => {
+      if (c.id !== editingCategory.id) return c;
+      return {
+        ...c,
+        name: cleanName,
+        description: String(editingCategory.description || '').trim(),
+        image: editingCategory.image || ''
+      };
+    });
+
+    const updatedImages = { ...(siteSettings.servicesImages || {}) };
+    if (editingCategory.image) {
+      updatedImages[editingCategory.id] = editingCategory.image;
+    } else {
+      delete updatedImages[editingCategory.id];
+    }
+
+    const newSettings = {
+      ...siteSettings,
+      serviceCategories: updatedCats,
+      servicesImages: updatedImages
+    };
+
+    setSavingAction('edit-category');
+    try {
+      const res = await adminFetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newSettings)
+      });
+      const resData = await res.json().catch(() => ({}));
+      const persisted = res.ok && resData.success && resData.data ? resData.data : newSettings;
+      setSiteSettings(persisted);
+      try { localStorage.setItem('nilavi_site_settings', JSON.stringify(persisted)); } catch { /* ignore */ }
+      setEditingCategory(null);
+      notify(`Category "${cleanName}" updated successfully!`, 'success');
+    } catch {
+      notify('Could not update category. Please try again.', 'error');
     } finally {
       setSavingAction(null);
     }
@@ -849,7 +1019,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     serviceName: 'Signature Facial',
     servicePrice: 1800,
     date: todayLocal(),
-    timeSlot: '11:00 AM',
+    timeSlot: '10:30 AM',
     notes: '',
     status: 'confirmed'
   });
@@ -875,45 +1045,48 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     service: 'Signature Facial',
     stars: 5,
     quote: '',
-    featured: false
+    approved: true
   });
 
   // Fetch all CRM data
-  const fetchData = async () => {
-    try {
-      const [resStats, resBookings, resInquiries, resCustomers, resServices, resReviews, resSettings] = await Promise.all([
-        adminFetch('/api/crm/stats').then(r => r.json()).catch(() => ({})),
-        adminFetch('/api/bookings').then(r => r.json()).catch(() => ({})),
-        adminFetch('/api/inquiries').then(r => r.json()).catch(() => ({})),
-        adminFetch('/api/crm/customers').then(r => r.json()).catch(() => ({})),
-        adminFetch('/api/services').then(r => r.json()).catch(() => ({})),
-        adminFetch('/api/reviews?all=true').then(r => r.json()).catch(() => ({})),
-        adminFetch('/api/settings').then(r => r.json()).catch(() => ({}))
-      ]);
+  // Each list fills in as soon as its own request returns, instead of waiting for the slowest one
+  const fetchData = () => {
+    const load = (url, apply) =>
+      adminFetch(url)
+        .then(r => r.json())
+        .then(out => { if (out) apply(out); })
+        .catch(() => {});
 
-      adminFetch('/api/workshops/admin/registrations?status=new').then(r => r.json()).then(r => { if (typeof r?.newCount === 'number') setNewWorkshopRegs(r.newCount); }).catch(() => {});
-      if (resStats?.data) setStats(resStats.data);
-      if (resBookings?.data) setBookings(resBookings.data);
-      if (resInquiries?.data) setInquiries(resInquiries.data);
-      if (resCustomers?.data) setCustomers(resCustomers.data);
-      if (resServices?.data) setServices(resServices.data);
-      if (resReviews?.data) setReviews(resReviews.data);
-      if (resSettings?.data) {
+    return Promise.all([
+      load('/api/crm/stats', out => out.data && setStats(out.data)),
+      load('/api/bookings', out => out.data && setBookings(out.data)),
+      load('/api/inquiries', out => out.data && setInquiries(out.data)),
+      load('/api/crm/customers', out => out.data && setCustomers(out.data)),
+      load('/api/services', out => out.data && setServices(out.data)),
+      load('/api/reviews?all=true', out => out.data && setReviews(out.data)),
+      load('/api/workshops/admin/registrations?status=new', out => {
+        if (typeof out.newCount === 'number') setNewWorkshopRegs(out.newCount);
+      }),
+      load('/api/settings', out => {
+        if (!out.data) return;
         setSiteSettings(prev => ({
           ...prev,
-          ...resSettings.data,
-          serviceCategories: Array.isArray(resSettings.data.serviceCategories)
-            ? resSettings.data.serviceCategories
-            : [],
-          servicesImages: resSettings.data.servicesImages || {},
-          galleryImages: Array.isArray(resSettings.data.galleryImages)
-            ? resSettings.data.galleryImages
-            : []
+          ...out.data,
+          heroTagline: cleanCopy(out.data.heroTagline),
+          heroTitle: cleanCopy(out.data.heroTitle),
+          heroSubtitle: cleanCopy(out.data.heroSubtitle),
+          logoStyle: { ...DEFAULT_LOGO_STYLE, ...(out.data.logoStyle || {}) },
+          websiteDetails: {
+            ...(prev.websiteDetails || {}),
+            ...(out.data.websiteDetails || {}),
+            ...(out.data.websiteDetails?.phoneDisplay ? { phoneDisplay: formatPhoneDisplay(out.data.websiteDetails.phoneDisplay) } : {})
+          },
+          serviceCategories: Array.isArray(out.data.serviceCategories) ? out.data.serviceCategories : [],
+          servicesImages: out.data.servicesImages || {},
+          galleryImages: Array.isArray(out.data.galleryImages) ? out.data.galleryImages : []
         }));
-      }
-    } catch (err) {
-      console.error('Error fetching admin data:', err);
-    }
+      })
+    ]).then(() => setDataVersion(v => v + 1));
   };
 
   const loadAnalytics = async (range = dashboardRange) => {
@@ -938,10 +1111,12 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     fetchData();
   }, []);
 
-  // Recalculate whenever the period changes or the underlying records are reloaded
+  // Recalculate when the period changes, or once after the records have been reloaded.
+  // (The very first load already fetches analytics, so version 1 does not repeat it.)
   useEffect(() => {
+    if (dataVersion === 1) return;
     loadAnalytics(dashboardRange);
-  }, [dashboardRange, bookings, inquiries, customers]);
+  }, [dashboardRange, dataVersion]);
 
   const openTabFromDashboard = (tab, opts = {}) => {
     switchTab(tab);
@@ -1078,6 +1253,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     }
   };
 
+
   // Save Specific Media Section (e.g. Brand, Hero, Categories, Gallery)
   const handleSaveSection = async (sectionKey, payload, successMsg) => {
     setSavingAction(`media-${sectionKey}`);
@@ -1089,7 +1265,10 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       });
       const data = await res.json();
       if (data.success) {
-        if (data.data) setSiteSettings(data.data);
+        if (data.data) {
+          setSiteSettings(data.data);
+          try { localStorage.setItem('nilavi_site_settings', JSON.stringify(data.data)); } catch { /* ignore */ }
+        }
         notify(successMsg || 'Section changes saved successfully!', 'success');
       } else {
         notify(data.message || 'Could not save section.', 'error');
@@ -1102,19 +1281,79 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     }
   };
 
+
+  const handleSaveWebsiteDetails = async (e) => {
+    if (e) e.preventDefault();
+    const w = { ...(siteSettings.websiteDetails || {}) };
+    const phoneDigits = String(w.phoneDisplay || '').replace(/\D/g, '');
+    if (w.phoneDisplay && phoneDigits.length < 10) {
+      notify('Phone number must contain at least 10 digits.', 'error');
+      return;
+    }
+    const waDigits = String(w.whatsappNumber || '').replace(/\D/g, '');
+    if (w.whatsappNumber && waDigits.length < 10) {
+      notify('WhatsApp number must contain at least 10 digits.', 'error');
+      return;
+    }
+    if (w.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(w.email).trim())) {
+      notify('Please enter a valid email address or leave it blank.', 'error');
+      return;
+    }
+    const embedSrc = extractIframeSrc(w.mapEmbedUrl);
+    for (const [val, label] of [
+      [w.mapsUrl, 'Google Maps link'],
+      [embedSrc, 'Google Maps embed link'],
+      [w.instagramUrl, 'Instagram link'],
+      [w.facebookUrl, 'Facebook link']
+    ]) {
+      if (String(val || '').trim() && !isSafeHttpUrl(val)) {
+        notify(`${label} must be a valid link starting with https:// or http://.`, 'error');
+        return;
+      }
+    }
+    const payload = {
+      ...w,
+      phoneDisplay: formatPhoneDisplay(w.phoneDisplay),
+      whatsappNumber: waDigits ? (waDigits.length === 10 ? `91${waDigits}` : waDigits) : '',
+      mapEmbedUrl: embedSrc,
+      instagramHandle: String(w.instagramHandle || '').trim().replace(/^@+/, ''),
+      facebookHandle: String(w.facebookHandle || '').trim().replace(/^@+/, '')
+    };
+    await handleSaveSection('website', { websiteDetails: payload }, 'Website details saved and updated across the site!');
+  };
+
+  const handleCheckWebsiteDetails = async () => {
+    setCheckingWebsite(true);
+    try {
+      const res = await adminFetch('/api/settings/check-website-details', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ websiteDetails: siteSettings.websiteDetails || {} })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setWebsiteCheckResults(data);
+        if (data.errors === 0) notify('All website details checked and looking good!', 'success');
+        else notify(`${data.errors} issue${data.errors === 1 ? '' : 's'} found in website details.`, 'error');
+      } else {
+        notify(data.message || 'Could not run check.', 'error');
+      }
+    } catch {
+      notify('Could not reach the studio server to check links.', 'error');
+    } finally {
+      setCheckingWebsite(false);
+    }
+  };
+
   // Helper: File Upload & Drag-and-Drop with Base64 FileReader
   const handleFileUpload = (e, callback) => {
     const file = e?.target?.files?.[0] || e?.dataTransfer?.files?.[0] || (e instanceof File ? e : null);
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       notify('Please upload a valid image file (PNG, JPG, SVG, WebP).', 'error');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      callback(uploadEvent.target.result);
-    };
-    reader.readAsDataURL(file);
+    readImageFile(file).then(callback).catch(() => notify('That file could not be read.', 'error'));
   };
 
   // Status Change for Leads
@@ -1177,7 +1416,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       serviceName: lead.topic || 'Signature Facial',
       servicePrice: 1800,
       date: todayLocal(),
-      timeSlot: '11:00 AM',
+      timeSlot: '10:30 AM',
       notes: `Converted from lead: ${lead.message || ''}`,
       status: 'confirmed'
     });
@@ -1237,6 +1476,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     }
   };
 
+
   // Update Booking Status
   const handleUpdateBookingStatus = async (id, status) => {
     try {
@@ -1284,6 +1524,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     }
   };
 
+
   // Delete Booking
   const handleDeleteBooking = (id) => {
     requestDelete('Delete Appointment?', 'This action cannot be undone. Are you sure you want to permanently delete this appointment record?', async () => {
@@ -1320,7 +1561,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           serviceName: 'Signature Facial',
           servicePrice: 1800,
           date: todayLocal(),
-          timeSlot: '11:00 AM',
+          timeSlot: '10:30 AM',
           notes: '',
           status: 'confirmed'
         });
@@ -1336,6 +1577,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       setSavingAction(null);
     }
   };
+
 
   // Create Customer Profile
   const handleCreateCustomer = async (e) => {
@@ -1367,6 +1609,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       setSavingAction(null);
     }
   };
+
 
   // Delete Customer Profile (their bookings are kept)
   const handleDeleteCustomer = (cust) => {
@@ -1415,6 +1658,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     }
   };
 
+
   // Save Edited Service
   const handleSaveEditedService = async (e) => {
     e.preventDefault();
@@ -1441,6 +1685,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       setSavingAction(null);
     }
   };
+
 
   // Delete Service
   const handleDeleteService = (id) => {
@@ -1533,7 +1778,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       const data = await res.json();
       if (data.success) {
         setShowNewReviewModal(false);
-        setNewReview({ name: '', service: 'Signature Facial', stars: 5, quote: '', featured: false });
+        setNewReview({ name: '', service: 'Signature Facial', stars: 5, quote: '', approved: true });
         fetchData();
         notify('Review saved successfully!', 'success');
       } else {
@@ -1547,6 +1792,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     }
   };
 
+
   // Toggle Review
   const handleToggleReview = async (id, updates) => {
     try {
@@ -1557,7 +1803,8 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       });
       const data = await res.json();
       if (data.success) {
-        fetchData();
+        setReviews(prev => prev.map(r => (r.id === id ? { ...r, ...updates } : r)));
+        notify(updates.approved === false ? 'Testimonial hidden from the website.' : 'Testimonial is now on the website.', 'success');
       } else {
         notify(data.message || 'That change could not be saved.', 'error');
       }
@@ -1574,8 +1821,11 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         const res = await adminFetch(`/api/reviews/${id}`, { method: 'DELETE' });
         const data = await res.json();
         if (data.success) {
+          setReviews(prev => prev.filter(r => r.id !== id));
           if (selectedRecord?.id === id) closeRecordDetail();
-          fetchData();
+          notify('Testimonial deleted.', 'success');
+        } else {
+          notify(data.message || 'Could not delete the testimonial.', 'error');
         }
       } catch (err) {
         console.error(err);
@@ -2259,7 +2509,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
               serviceName: client.favouriteService || 'Signature Facial',
               servicePrice: 1800,
               date: todayLocal(),
-              timeSlot: '11:00 AM',
+              timeSlot: '10:30 AM',
               notes: '',
               status: 'confirmed'
             });
@@ -2339,8 +2589,8 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
               <div className="record-detail-title-block">
                 <h2>
                   <span>{data.name}</span>
-                  <span className={`pro-status-badge ${data.featured ? 'confirmed' : 'pending'}`}>
-                    {data.featured ? 'Featured on Webpage' : 'CRM Archive'}
+                  <span className={`pro-status-badge ${data.approved !== false ? 'confirmed' : 'pending'}`}>
+                    {data.approved !== false ? 'Shown on website' : 'Hidden from website'}
                   </span>
                 </h2>
                 <div className="record-detail-meta">
@@ -2353,15 +2603,15 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
 
             <div className="record-detail-actions">
               <button
-                className={`pro-btn pro-btn-sm ${data.featured ? 'pro-btn-secondary' : 'pro-btn-gold'}`}
+                className={`pro-btn pro-btn-sm ${data.approved !== false ? 'pro-btn-secondary' : 'pro-btn-gold'}`}
                 onClick={() => {
-                  const nextFeatured = !data.featured;
-                  handleToggleReview(data.id, { featured: nextFeatured });
-                  setSelectedRecord(prev => ({ ...prev, data: { ...prev.data, featured: nextFeatured } }));
+                  const nextApproved = data.approved === false;
+                  handleToggleReview(data.id, { approved: nextApproved });
+                  setSelectedRecord(prev => ({ ...prev, data: { ...prev.data, approved: nextApproved } }));
                 }}
               >
                 <Sparkles size={14} />
-                <span>{data.featured ? 'Remove from Homepage' : 'Feature on Homepage'}</span>
+                <span>{data.approved !== false ? 'Hide from website' : 'Show on website'}</span>
               </button>
               <button
                 className="pro-btn-action delete"
@@ -2395,85 +2645,86 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     return null;
   };
 
+  // The saved "collapsed" preference only applies on desktop; the mobile drawer is always full width
+  const sideCollapsed = isSidebarCollapsed && !mobileMenuOpen;
+  // Labels return only after the sidebar has finished widening, so nothing is squeezed while it animates
+  const [hideLabels, setHideLabels] = useState(sideCollapsed);
+  useEffect(() => {
+    if (sideCollapsed) { setHideLabels(true); return undefined; }
+    if (mobileMenuOpen) { setHideLabels(false); return undefined; }
+    const id = setTimeout(() => setHideLabels(false), 170);
+    return () => clearTimeout(id);
+  }, [sideCollapsed, mobileMenuOpen]);
+  const TAB_LABELS = {
+    overview: 'Dashboard', leads: 'Leads', bookings: 'Appointments', customers: 'Clients',
+    services: 'Service menu', workshops: 'Workshops', media: 'Logo & site media', website: 'Website details', reviews: 'Testimonials'
+  };
+
   return (
     <div className="pro-admin-layout">
-      {/* 1. PROFESSIONAL SIDEBAR NAVIGATION */}
-      <aside className={`pro-admin-sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${mobileMenuOpen ? 'mobile-open' : ''}`}>
+      {mobileMenuOpen && <div className="pro-sidebar-scrim" onClick={() => setMobileMenuOpen(false)} aria-hidden="true" />}
+      {/* 1. SIDEBAR NAVIGATION */}
+      <aside className={`pro-admin-sidebar ${sideCollapsed ? 'collapsed' : ''} ${mobileMenuOpen ? 'mobile-open' : ''}`}>
         <div className="pro-sidebar-brand">
-          {!isSidebarCollapsed ? (
-            <>
-              <div className="pro-brand-link" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {siteSettings.logoImageUrl ? (
-                  <img
-                    src={siteSettings.logoImageUrl}
-                    alt={siteSettings.logoText || 'Nilavi'}
-                    style={{ maxHeight: 34, maxWidth: 110, objectFit: 'contain' }}
-                  />
-                ) : (
-                  <>
-                    <div className="pro-brand-crest">
-                      <Sparkles size={18} />
-                    </div>
-                    <div className="pro-brand-text">
-                      <h4>{siteSettings.logoText || 'Nilavi'}</h4>
-                      <span>Studio Operations</span>
-                    </div>
-                  </>
-                )}
-              </div>
+          <div className="pro-brand-link">
+            {siteSettings.logoImageUrl ? (
+              <img
+                className="pro-brand-logo"
+                src={siteSettings.logoImageUrl}
+                alt={siteSettings.logoText || 'Nilaviee'}
+              />
+            ) : (
+              <>
+                <div className="pro-brand-crest">
+                  <Sparkles size={18} />
+                </div>
+                <div className="pro-brand-text">
+                  <h4>{siteSettings.logoText || 'Nilaviee'}</h4>
+                  <span>Studio Operations</span>
+                </div>
+              </>
+            )}
+          </div>
 
-              <button
-                className="pro-sidebar-toggle-btn"
-                onClick={toggleSidebar}
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
-              >
-                <PanelLeftClose size={17} />
-              </button>
-            </>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-              {siteSettings.logoImageUrl ? (
-                <img
-                  src={siteSettings.logoImageUrl}
-                  alt={siteSettings.logoText || 'Nilavi'}
-                  style={{ width: 28, height: 28, objectFit: 'contain', cursor: 'pointer' }}
-                  onClick={toggleSidebar}
-                  title={siteSettings.logoText || 'Nilavi'}
-                />
-              ) : null}
-              <button
-                className="pro-sidebar-toggle-btn"
-                onClick={toggleSidebar}
-                title="Expand sidebar"
-                aria-label="Expand sidebar"
-              >
-                <PanelLeftOpen size={18} />
-              </button>
-            </div>
-          )}
+          <button
+            type="button"
+            className="pro-sidebar-toggle-btn"
+            onClick={toggleSidebar}
+            title={sideCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={sideCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!hideLabels}
+          >
+            <PanelLeftClose size={18} className="pro-toggle-icon" />
+          </button>
+          <button
+            type="button"
+            className="pro-sidebar-close-btn"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close menu"
+          >
+            <X size={18} />
+          </button>
         </div>
-
         {/* Scrollable Nav Items */}
         <nav className="pro-sidebar-nav">
-          {!isSidebarCollapsed && <div className="pro-nav-group-title">Studio Operations</div>}
+          {!hideLabels && <div className="pro-nav-group-title">Studio Operations</div>}
 
           <button
             className={`pro-nav-item ${activeTab === 'overview' ? 'active' : ''}`}
             onClick={() => switchTab('overview')}
-            title={isSidebarCollapsed ? 'Dashboard Overview' : undefined}
+            title={sideCollapsed ? 'Dashboard Overview' : undefined}
           >
             <span className="pro-nav-icon"><LayoutDashboard size={18} /></span>
-            {!isSidebarCollapsed && <span className="pro-nav-label">Dashboard</span>}
+            {!hideLabels && <span className="pro-nav-label">Dashboard</span>}
           </button>
 
           <button
             className={`pro-nav-item ${activeTab === 'leads' ? 'active' : ''}`}
             onClick={() => switchTab('leads')}
-            title={isSidebarCollapsed ? 'Lead Management' : undefined}
+            title={sideCollapsed ? 'Lead Management' : undefined}
           >
             <span className="pro-nav-icon"><Inbox size={18} /></span>
-            {!isSidebarCollapsed && (
+            {!hideLabels && (
               <>
                 <span className="pro-nav-label">Lead Management</span>
                 {stats.newInquiries > 0 && (
@@ -2486,10 +2737,10 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           <button
             className={`pro-nav-item ${activeTab === 'bookings' ? 'active' : ''}`}
             onClick={() => switchTab('bookings')}
-            title={isSidebarCollapsed ? 'Appointments' : undefined}
+            title={sideCollapsed ? 'Appointments' : undefined}
           >
             <span className="pro-nav-icon"><Calendar size={18} /></span>
-            {!isSidebarCollapsed && (
+            {!hideLabels && (
               <>
                 <span className="pro-nav-label">Appointments</span>
                 {stats.pendingBookings > 0 && (
@@ -2502,10 +2753,10 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           <button
             className={`pro-nav-item ${activeTab === 'customers' ? 'active' : ''}`}
             onClick={() => switchTab('customers')}
-            title={isSidebarCollapsed ? 'Client Directory' : undefined}
+            title={sideCollapsed ? 'Client Directory' : undefined}
           >
             <span className="pro-nav-icon"><Users size={18} /></span>
-            {!isSidebarCollapsed && (
+            {!hideLabels && (
               <>
                 <span className="pro-nav-label">Client Directory</span>
                 <span className="pro-nav-badge">{customers.length || stats.totalCustomers}</span>
@@ -2513,53 +2764,71 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
             )}
           </button>
 
-          {!isSidebarCollapsed && <div className="pro-nav-group-title" style={{ marginTop: 18 }}>Content &amp; Brand</div>}
+          {!hideLabels && <div className="pro-nav-group-title" style={{ marginTop: 18 }}>Content &amp; Brand</div>}
 
           <button
             className={`pro-nav-item ${activeTab === 'services' ? 'active' : ''}`}
             onClick={() => switchTab('services')}
-            title={isSidebarCollapsed ? 'Treatment Menu' : undefined}
+            title={sideCollapsed ? 'Treatment Menu' : undefined}
           >
             <span className="pro-nav-icon"><Scissors size={18} /></span>
-            {!isSidebarCollapsed && <span className="pro-nav-label">Service Menu</span>}
+            {!hideLabels && <span className="pro-nav-label">Service Menu</span>}
           </button>
 
           <button
             className={`pro-nav-item ${activeTab === 'workshops' ? 'active' : ''}`}
             onClick={() => switchTab('workshops')}
-            title={isSidebarCollapsed ? 'Workshops & Training' : undefined}
+            title={sideCollapsed ? 'Workshops & Training' : undefined}
           >
             <span className="pro-nav-icon"><GraduationCap size={18} /></span>
-            {!isSidebarCollapsed && <span className="pro-nav-label">Workshops</span>}
+            {!hideLabels && <span className="pro-nav-label">Workshops</span>}
             {newWorkshopRegs > 0 && <span className="wsa-nav-badge" aria-label={`${newWorkshopRegs} new workshop registrations`}>{newWorkshopRegs}</span>}
           </button>
 
           <button
             className={`pro-nav-item ${activeTab === 'media' ? 'active' : ''}`}
             onClick={() => switchTab('media')}
-            title={isSidebarCollapsed ? 'Site Logo & Media' : undefined}
+            title={sideCollapsed ? 'Site Logo & Media' : undefined}
           >
             <span className="pro-nav-icon"><ImageIcon size={18} /></span>
-            {!isSidebarCollapsed && <span className="pro-nav-label">Logo &amp; Site Media</span>}
+            {!hideLabels && <span className="pro-nav-label">Logo &amp; Site Media</span>}
+          </button>
+
+          <button
+            className={`pro-nav-item ${activeTab === 'website' ? 'active' : ''}`}
+            onClick={() => switchTab('website')}
+            title={sideCollapsed ? 'Website Details' : undefined}
+          >
+            <span className="pro-nav-icon"><Globe size={18} /></span>
+            {!hideLabels && <span className="pro-nav-label">Website Details</span>}
           </button>
 
           <button
             className={`pro-nav-item ${activeTab === 'reviews' ? 'active' : ''}`}
             onClick={() => switchTab('reviews')}
-            title={isSidebarCollapsed ? 'Testimonials' : undefined}
+            title={sideCollapsed ? 'Testimonials' : undefined}
           >
             <span className="pro-nav-icon"><Star size={18} /></span>
-            {!isSidebarCollapsed && <span className="pro-nav-label">Testimonials</span>}
+            {!hideLabels && (
+              <>
+                <span className="pro-nav-label">Testimonials</span>
+                {reviews.some(r => r.approved === false) && (
+                  <span className="pro-nav-badge warning" title="Waiting for your approval">
+                    {reviews.filter(r => r.approved === false).length}
+                  </span>
+                )}
+              </>
+            )}
           </button>
         </nav>
 
         {/* Sidebar Footer User Info */}
         <div className="pro-sidebar-footer">
           <div className="pro-admin-user-card">
-            <div className="pro-user-avatar" title={isSidebarCollapsed ? "Studio Administrator" : undefined}>
+            <div className="pro-user-avatar" title={sideCollapsed ? "Studio Administrator" : undefined}>
               <UserCheck size={16} />
             </div>
-            {!isSidebarCollapsed && (
+            {!hideLabels && (
               <div className="pro-user-details">
                 <b>Studio Administrator</b>
                 <small>Authorized Staff</small>
@@ -2571,10 +2840,10 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
             <button
               className="pro-btn-visit-site"
               onClick={onBackToSite}
-              title={isSidebarCollapsed ? "Visit Customer Website" : "Open customer-facing website"}
+              title={sideCollapsed ? "Visit Customer Website" : "Open customer-facing website"}
             >
               <ExternalLink size={15} />
-              {!isSidebarCollapsed && <span>Visit Store</span>}
+              {!hideLabels && <span>View website</span>}
             </button>
             <button
               className="pro-btn-logout-refined"
@@ -2582,10 +2851,10 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 localStorage.removeItem('nilavi_admin_token');
                 if (onLogout) onLogout();
               }}
-              title={isSidebarCollapsed ? "Sign Out of Session" : "Sign out of CRM Session"}
+              title={sideCollapsed ? "Sign Out of Session" : "Sign out of CRM Session"}
             >
               <LogOut size={15} />
-              {!isSidebarCollapsed && <span>Sign Out</span>}
+              {!hideLabels && <span>Sign Out</span>}
             </button>
           </div>
         </div>
@@ -2596,10 +2865,18 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         {/* TOP NAVIGATION BAR */}
         <header className="pro-topbar">
           <div className="pro-topbar-left">
+            <button
+              type="button"
+              className="pro-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={20} />
+            </button>
             <div className="pro-topbar-breadcrumb">
-              <span>Nilavi CRM</span>
+              <span className="crumb-root">Nilaviee Studio</span>
               <span className="sep"><ChevronRight size={12} /></span>
-              <span className="active-crumb">{activeTab.toUpperCase()}</span>
+              <span className="active-crumb">{TAB_LABELS[activeTab] || activeTab}</span>
               {selectedRecord && (
                 <>
                   <span className="sep"><ChevronRight size={12} /></span>
@@ -2644,20 +2921,6 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           </div>
 
           <div className="pro-topbar-right">
-            {/* Quick Action Button */}
-            {activeTab !== 'workshops' && (
-            <button className="pro-btn pro-btn-primary pro-btn-sm" onClick={handlePrimaryQuickAction}>
-              <Plus size={14} />
-              <span>
-                {activeTab === 'leads' ? 'Log Lead' :
-                 activeTab === 'bookings' || activeTab === 'overview' ? 'New Booking' :
-                 activeTab === 'customers' ? 'Add Client' :
-                 activeTab === 'services' ? 'Add Service' :
-                 activeTab === 'reviews' ? 'Add Review' : 'Save Changes'}
-              </span>
-            </button>
-            )}
-
             {/* Notification Bell with Unread Badge & Popover */}
             <div style={{ position: 'relative' }}>
               <button
@@ -2724,60 +2987,15 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                         </div>
                       </div>
                     )}
-                    <div
-                      className="pro-popover-item"
-                      onClick={() => { setActiveTab('media'); setNotificationsOpen(false); }}
-                    >
-                      <Sparkles size={16} style={{ color: 'var(--adm-primary)', flexShrink: 0, marginTop: 2 }} />
-                      <div>
-                        <b>Client Webpage Live</b>
-                        <span>Branding and media sync active</span>
+                    {!stats.pendingBookings && !stats.newInquiries && !newWorkshopRegs && (
+                      <div className="pro-popover-item" style={{ cursor: 'default' }}>
+                        <CheckCircle2 size={16} style={{ color: 'var(--adm-success-text, #2f7d4f)', flexShrink: 0, marginTop: 2 }} />
+                        <div>
+                          <b>You are all caught up</b>
+                          <span>Nothing needs your attention right now.</span>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* User Profile Avatar with Dropdown */}
-            <div style={{ position: 'relative' }}>
-              <button
-                className="pro-user-dropdown-btn"
-                onClick={() => {
-                  setUserDropdownOpen(!userDropdownOpen);
-                  setNotificationsOpen(false);
-                }}
-                aria-label="Staff User Profile Menu"
-              >
-                <div className="pro-user-dropdown-avatar">
-                  N
-                </div>
-                <ChevronDown size={14} style={{ color: 'var(--adm-text-secondary)' }} />
-              </button>
-
-              {userDropdownOpen && (
-                <div className="pro-popover-menu" style={{ width: 220, right: 0 }}>
-                  <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--adm-border)' }}>
-                    <b style={{ display: 'block', fontSize: '.84rem', color: 'var(--adm-text-primary)' }}>Studio Admin</b>
-                    <span style={{ fontSize: '.72rem', color: 'var(--adm-text-secondary)' }}>admin@nilavi.com</span>
-                  </div>
-                  <div style={{ padding: 6 }}>
-                    <button
-                      className="pro-nav-item"
-                      onClick={() => { onBackToSite(); setUserDropdownOpen(false); }}
-                      style={{ padding: '8px 10px' }}
-                    >
-                      <ExternalLink size={14} />
-                      <span>View Customer Site</span>
-                    </button>
-                    <button
-                      className="pro-nav-item"
-                      onClick={() => { onLogout(); setUserDropdownOpen(false); }}
-                      style={{ padding: '8px 10px', color: 'var(--adm-danger-text)' }}
-                    >
-                      <LogOut size={14} />
-                      <span>Sign Out</span>
-                    </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -2898,7 +3116,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 onRangeChange={setDashboardRange}
                 loading={analyticsLoading}
                 error={analyticsError}
-                onRefresh={() => { fetchData(); loadAnalytics(); }}
+                onRefresh={fetchData}
                 onOpenTab={openTabFromDashboard}
                 actions={{
                   newBooking: () => setShowNewBookingModal(true),
@@ -3776,28 +3994,52 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                                   {catServices.length} {catServices.length === 1 ? 'treatment' : 'treatments'}
                                 </span>
 
-                                <button
-                                  type="button"
-                                  className="pro-btn-action delete"
-                                  style={{
-                                    height: 28,
-                                    padding: '0 9px',
-                                    borderRadius: 6,
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 5,
-                                    fontSize: '.74rem',
-                                    cursor: 'pointer'
-                                  }}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeleteCategory(cat);
-                                  }}
-                                  title={`Delete "${cat.name}" category & treatments`}
-                                >
-                                  <Trash2 size={13} />
-                                  <span>Delete</span>
-                                </button>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <button
+                                    type="button"
+                                    className="pro-btn-action"
+                                    style={{
+                                      height: 28,
+                                      padding: '0 9px',
+                                      borderRadius: 6,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: 5,
+                                      fontSize: '.74rem',
+                                      cursor: 'pointer'
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openEditCategory(cat);
+                                    }}
+                                    title={`Edit "${cat.name}" category`}
+                                  >
+                                    <Edit3 size={13} />
+                                    <span>Edit</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="pro-btn-action delete"
+                                    style={{
+                                      height: 28,
+                                      padding: '0 9px',
+                                      borderRadius: 6,
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: 5,
+                                      fontSize: '.74rem',
+                                      cursor: 'pointer'
+                                    }}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDeleteCategory(cat);
+                                    }}
+                                    title={`Delete "${cat.name}" category & treatments`}
+                                  >
+                                    <Trash2 size={13} />
+                                    <span>Delete</span>
+                                  </button>
+                                </div>
                               </div>
 
                               <p style={{ margin: '0 0 16px', fontSize: '.82rem', color: 'var(--adm-text-secondary)', lineHeight: 1.45, flex: 1 }}>
@@ -3937,17 +4179,29 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                               {activeCatObj?.description || (selectedCategoryView === 'all' ? 'All active treatments available across all categories.' : `Treatments and sessions under ${categoryDisplayName}.`)}
                             </p>
                           </div>
-                          {selectedCategoryView !== 'all' && (
-                            <button
-                              type="button"
-                              className="pro-btn pro-btn-sm"
-                              style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.35)', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                              onClick={() => handleDeleteCategory(activeCatObj || { id: selectedCategoryView, name: categoryDisplayName })}
-                              title={`Delete ${categoryDisplayName} category & treatments`}
-                            >
-                              <Trash2 size={13} />
-                              <span>Delete Category</span>
-                            </button>
+                          {selectedCategoryView !== 'all' && activeCatObj && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="pro-btn pro-btn-secondary pro-btn-sm"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                                onClick={() => openEditCategory(activeCatObj)}
+                                title={`Edit ${categoryDisplayName} category`}
+                              >
+                                <Edit3 size={13} />
+                                <span>Edit Category</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="pro-btn pro-btn-sm"
+                                style={{ color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.35)', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                                onClick={() => handleDeleteCategory(activeCatObj)}
+                                title={`Delete ${categoryDisplayName} category & treatments`}
+                              >
+                                <Trash2 size={13} />
+                                <span>Delete Category</span>
+                              </button>
+                            </div>
                           )}
                         </div>
 
@@ -4165,7 +4419,11 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                         disabled={savingAction === 'media-brand' || savingAction === 'media'}
                         onClick={() => handleSaveSection(
                           'brand',
-                          { logoText: siteSettings.logoText, logoImageUrl: siteSettings.logoImageUrl },
+                          {
+                            logoText: siteSettings.logoText,
+                            logoStyle: siteSettings.logoStyle || DEFAULT_LOGO_STYLE,
+                            logoImageUrl: siteSettings.logoImageUrl
+                          },
                           'Brand logo and identity saved successfully!'
                         )}
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
@@ -4184,13 +4442,117 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                           className="pro-input"
                           value={siteSettings.logoText || ''}
                           onChange={(e) => setSiteSettings({ ...siteSettings, logoText: e.target.value })}
-                          placeholder="e.g. Nilavi"
+                          placeholder="e.g. Nilaviee or நிலவீ"
                         />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                          <span style={{ fontSize: '.72rem', color: 'var(--adm-text-secondary)' }}>Quick fill:</span>
+                          {['Nilaviee', 'நிலவீ', 'நிலவீ · Nilaviee'].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              className="pro-btn pro-btn-secondary pro-btn-sm"
+                              style={{ minHeight: 26, padding: '0 10px', fontSize: '.74rem' }}
+                              onClick={() => setSiteSettings({ ...siteSettings, logoText: preset })}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                        </div>
                         <span style={{ fontSize: '.74rem', color: 'var(--adm-text-secondary)', marginTop: 4, display: 'block' }}>
-                          Primary studio title shown in the header navigation
+                          Displayed next to your logo in the header, mobile drawer, and footer (supports English &amp; Tamil)
                         </span>
                       </div>
                     </div>
+
+                    {(() => {
+                      const ls = { ...DEFAULT_LOGO_STYLE, ...(siteSettings.logoStyle || {}) };
+                      const setLs = (patch) => setSiteSettings(prev => ({
+                        ...prev,
+                        logoStyle: { ...DEFAULT_LOGO_STYLE, ...(prev.logoStyle || {}), ...patch }
+                      }));
+                      const previewImg = siteSettings.logoImageUrl || '/nilavi-gold-logo.png';
+                      const previewTitle = (siteSettings.logoText || '').trim() || 'Nilaviee';
+                      return (
+                        <>
+                          <div className="pro-form-row" style={{ marginTop: 12 }}>
+                            <div className="pro-form-group">
+                              <label className="pro-form-label">Logo Text Font</label>
+                              <select className="pro-select" value={ls.font} onChange={(e) => setLs({ font: e.target.value })}>
+                                {LOGO_FONTS.map((f) => (
+                                  <option key={f.id} value={f.id}>{f.label}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="pro-form-group">
+                              <label className="pro-form-label">Font Weight</label>
+                              <select
+                                className="pro-select"
+                                value={ls.weight}
+                                onChange={(e) => setLs({ weight: e.target.value })}
+                              >
+                                {LOGO_WEIGHTS.map((w) => (
+                                  <option key={w.id} value={w.id}>{w.label}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="pro-form-group">
+                              <label className="pro-form-label">Logo Text Design</label>
+                              <select className="pro-select" value={ls.design} onChange={(e) => setLs({ design: e.target.value })}>
+                                {LOGO_DESIGNS.map((d) => (
+                                  <option key={d.id} value={d.id}>{d.label}</option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                            gap: 12,
+                            marginTop: 8,
+                            marginBottom: 8
+                          }}>
+                            <div style={{
+                              padding: '14px 18px',
+                              borderRadius: 'var(--adm-radius-md)',
+                              border: '1px solid var(--adm-border)',
+                              background: '#FAF7F3',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 12
+                            }}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                                <img src={previewImg} alt="" style={{ height: 38, width: 'auto', objectFit: 'contain' }} />
+                                <span style={{ fontSize: '1.38rem', lineHeight: 1.05, color: '#351044', whiteSpace: 'nowrap', ...resolveLogoStyle(ls, { dark: false }) }}>
+                                  {previewTitle}
+                                </span>
+                              </div>
+                              <span style={{ fontSize: '.68rem', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#766D79' }}>Header</span>
+                            </div>
+
+                            <div style={{
+                              padding: '14px 18px',
+                              borderRadius: 'var(--adm-radius-md)',
+                              border: '1px solid rgba(229,204,150,.35)',
+                              background: '#351044',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 12
+                            }}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                                <img src={previewImg} alt="" style={{ height: 38, width: 'auto', objectFit: 'contain' }} />
+                                <span style={{ fontSize: '1.38rem', lineHeight: 1.05, color: '#E5CC96', whiteSpace: 'nowrap', ...resolveLogoStyle(ls, { dark: true }) }}>
+                                  {previewTitle}
+                                </span>
+                              </div>
+                              <span style={{ fontSize: '.68rem', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#E8DDED' }}>Footer</span>
+                            </div>
+                          </div>
+                        </>
+                      );
+                    })()}
 
                     <div style={{ marginTop: 18 }}>
                       <label className="pro-form-label" style={{ marginBottom: 8, display: 'block' }}>Studio Brand Logo Mark</label>
@@ -4204,6 +4566,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                         minHeight={120}
                         previewHeight={60}
                         previewWidth={100}
+                        previewFit="contain"
                       />
                     </div>
                   </div>
@@ -4263,8 +4626,10 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                           type="text"
                           className="pro-input"
                           value={siteSettings.heroTagline || ''}
+                          placeholder={HERO_DEFAULTS.heroTagline}
                           onChange={(e) => setSiteSettings({ ...siteSettings, heroTagline: e.target.value })}
                         />
+                        <span className="pro-field-hint">Small line above the headline. Use · to separate parts.</span>
                       </div>
                       <div className="pro-form-group">
                         <label className="pro-form-label">Hero Headline</label>
@@ -4272,8 +4637,10 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                           type="text"
                           className="pro-input"
                           value={siteSettings.heroTitle || ''}
+                          placeholder={HERO_DEFAULTS.heroTitle}
                           onChange={(e) => setSiteSettings({ ...siteSettings, heroTitle: e.target.value })}
                         />
+                        <span className="pro-field-hint">Put | where the line breaks; the second part shows in gold italic.</span>
                       </div>
                     </div>
 
@@ -4283,6 +4650,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                         className="pro-textarea"
                         rows="2"
                         value={siteSettings.heroSubtitle || ''}
+                        placeholder={HERO_DEFAULTS.heroSubtitle}
                         onChange={(e) => setSiteSettings({ ...siteSettings, heroSubtitle: e.target.value })}
                       ></textarea>
                     </div>
@@ -4468,8 +4836,409 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
             </div>
           )}
 
+          {/* TAB: WEBSITE DETAILS */}
+          {activeTab === 'website' && (() => {
+            const wd = siteSettings.websiteDetails || {};
+            const setWd = (patch) => setSiteSettings(prev => ({
+              ...prev,
+              websiteDetails: { ...(prev.websiteDetails || {}), ...patch }
+            }));
+            const waClean = String(wd.whatsappNumber || '').replace(/\D/g, '');
+            const waTestUrl = waClean.length >= 10 ? `https://wa.me/${waClean.length === 10 ? `91${waClean}` : waClean}` : '';
+            const previewMapSrc = buildMapsEmbedUrl(wd);
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                <form onSubmit={handleSaveWebsiteDetails} style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                  {/* 1. Contact, WhatsApp & Hours */}
+                  <div className="pro-card">
+                    <div className="pro-card-header">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: 12 }}>
+                        <div className="pro-card-title-group">
+                          <PhoneCall size={18} style={{ color: 'var(--adm-primary)' }} />
+                          <div>
+                            <h3>Phone, WhatsApp &amp; Studio Hours</h3>
+                            <p>Shown in the top navbar, hero bar, booking, contact page, and footer</p>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="pro-btn pro-btn-secondary pro-btn-sm"
+                            disabled={checkingWebsite}
+                            onClick={handleCheckWebsiteDetails}
+                          >
+                            {checkingWebsite ? <span className="pro-btn-spinner" /> : <CheckCircle2 size={13} />}
+                            <span>{checkingWebsite ? 'Checking...' : 'Check All Details'}</span>
+                          </button>
+                          <button type="submit" className="pro-btn pro-btn-gold pro-btn-sm" disabled={savingAction === 'media-website'}>
+                            {savingAction === 'media-website' ? <span className="pro-btn-spinner" /> : <Save size={13} />}
+                            <span>{savingAction === 'media-website' ? 'Saving...' : 'Save Website Details'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="pro-card-body">
+                      <div className="pro-form-row">
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">Display Phone Number</label>
+                          <input
+                            type="text"
+                            className="pro-input"
+                            placeholder="+91 63836 43060"
+                            value={wd.phoneDisplay || ''}
+                            onChange={(e) => setWd({ phoneDisplay: e.target.value })}
+                            onBlur={(e) => setWd({ phoneDisplay: formatPhoneDisplay(e.target.value) })}
+                          />
+                          <span className="pro-field-hint">Auto-formats to +91 XXXXX XXXXX for display and click-to-call links.</span>
+                        </div>
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">WhatsApp Number (Digits with country code)</label>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <input
+                              type="text"
+                              className="pro-input"
+                              placeholder="916383643060"
+                              value={wd.whatsappNumber || ''}
+                              onChange={(e) => setWd({ whatsappNumber: e.target.value })}
+                              onBlur={(e) => {
+                                const rawDigits = String(e.target.value || '').replace(/\D/g, '');
+                                if (rawDigits) setWd({ whatsappNumber: normalizeWaDigits(rawDigits, '') });
+                              }}
+                            />
+                            {waTestUrl && (
+                              <a href={waTestUrl} target="_blank" rel="noopener noreferrer" className="pro-btn pro-btn-secondary pro-btn-sm" style={{ whiteSpace: 'nowrap' }}>
+                                <ExternalLink size={13} /><span>Test</span>
+                              </a>
+                            )}
+                          </div>
+                          <span className="pro-field-hint">Used by the WhatsApp button, booking confirmations, and enquiries.</span>
+                        </div>
+                      </div>
+
+                      <div className="pro-form-row">
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">Studio Email (Optional)</label>
+                          <input
+                            type="email"
+                            className="pro-input"
+                            placeholder="hello@nilaviee.com"
+                            value={wd.email || ''}
+                            onChange={(e) => setWd({ email: e.target.value })}
+                          />
+                          <span className="pro-field-hint">Leave blank to hide email on the public website.</span>
+                        </div>
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">Opening Hours</label>
+                          <input
+                            type="text"
+                            className="pro-input"
+                            placeholder="Every day · 9:30 AM – 9:00 PM"
+                            value={wd.hours || ''}
+                            onChange={(e) => setWd({ hours: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pro-form-group" style={{ marginBottom: 0 }}>
+                        <label className="pro-form-label">Hours Sub-note (Contact Page)</label>
+                        <input
+                          type="text"
+                          className="pro-input"
+                          placeholder="Open all seven days"
+                          value={wd.hoursNote || ''}
+                          onChange={(e) => setWd({ hoursNote: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 2. Social Media Links */}
+                  <div className="pro-card">
+                    <div className="pro-card-header">
+                      <div className="pro-card-title-group">
+                        <Globe size={18} style={{ color: 'var(--adm-primary)' }} />
+                        <div>
+                          <h3>Social Media Links</h3>
+                          <p>Only platforms with a valid working URL (https://...) are displayed on the website</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="pro-card-body">
+                      <div className="pro-form-row">
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">Instagram Handle</label>
+                          <input
+                            type="text"
+                            className="pro-input"
+                            placeholder="nilaviee_asthetics"
+                            value={wd.instagramHandle || ''}
+                            onChange={(e) => setWd({ instagramHandle: e.target.value })}
+                          />
+                        </div>
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">Instagram Profile Link</label>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <input
+                              type="url"
+                              className="pro-input"
+                              placeholder="https://www.instagram.com/nilaviee_asthetics/"
+                              value={wd.instagramUrl || ''}
+                              onChange={(e) => setWd({ instagramUrl: e.target.value })}
+                            />
+                            {isSafeHttpUrl(wd.instagramUrl) && (
+                              <a href={wd.instagramUrl} target="_blank" rel="noopener noreferrer" className="pro-btn pro-btn-secondary pro-btn-sm" style={{ whiteSpace: 'nowrap' }}>
+                                <ExternalLink size={13} /><span>Test</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pro-form-row" style={{ marginBottom: 0 }}>
+                        <div className="pro-form-group" style={{ marginBottom: 0 }}>
+                          <label className="pro-form-label">Facebook Page Name / Handle (Optional)</label>
+                          <input
+                            type="text"
+                            className="pro-input"
+                            placeholder="Nilaviee Studio"
+                            value={wd.facebookHandle || ''}
+                            onChange={(e) => setWd({ facebookHandle: e.target.value })}
+                          />
+                        </div>
+                        <div className="pro-form-group" style={{ marginBottom: 0 }}>
+                          <label className="pro-form-label">Facebook Page Link (Optional)</label>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <input
+                              type="url"
+                              className="pro-input"
+                              placeholder="https://www.facebook.com/yourpage"
+                              value={wd.facebookUrl || ''}
+                              onChange={(e) => setWd({ facebookUrl: e.target.value })}
+                            />
+                            {isSafeHttpUrl(wd.facebookUrl) && (
+                              <a href={wd.facebookUrl} target="_blank" rel="noopener noreferrer" className="pro-btn pro-btn-secondary pro-btn-sm" style={{ whiteSpace: 'nowrap' }}>
+                                <ExternalLink size={13} /><span>Test</span>
+                              </a>
+                            )}
+                          </div>
+                          <span className="pro-field-hint">Facebook icon &amp; Contact tile appear automatically once a working URL is saved.</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3. Studio Location & Google Maps */}
+                  <div className="pro-card">
+                    <div className="pro-card-header">
+                      <div className="pro-card-title-group">
+                        <MapPin size={18} style={{ color: 'var(--adm-primary)' }} />
+                        <div>
+                          <h3>Location &amp; Google Maps</h3>
+                          <p>Controls your studio address, Get Directions link, and embedded Contact page map</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="pro-card-body">
+                      <div className="pro-form-row">
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">Locality / Area</label>
+                          <input
+                            type="text"
+                            className="pro-input"
+                            placeholder="Periyanaickenpalayam"
+                            value={wd.locality || ''}
+                            onChange={(e) => setWd({ locality: e.target.value })}
+                          />
+                        </div>
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">City</label>
+                          <input
+                            type="text"
+                            className="pro-input"
+                            placeholder="Coimbatore"
+                            value={wd.city || ''}
+                            onChange={(e) => setWd({ city: e.target.value })}
+                          />
+                        </div>
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">State / Region</label>
+                          <input
+                            type="text"
+                            className="pro-input"
+                            placeholder="Tamil Nadu"
+                            value={wd.region || ''}
+                            onChange={(e) => setWd({ region: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pro-form-group">
+                        <label className="pro-form-label">Display Address</label>
+                        <input
+                          type="text"
+                          className="pro-input"
+                          placeholder="Periyanaickenpalayam, Coimbatore, Tamil Nadu"
+                          value={wd.address || ''}
+                          onChange={(e) => setWd({ address: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="pro-form-row">
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">Google Maps Link (Get Directions button)</label>
+                          <div style={{ display: 'flex', gap: 8 }}>
+                            <input
+                              type="url"
+                              className="pro-input"
+                              placeholder="https://maps.google.com/?q=..."
+                              value={wd.mapsUrl || ''}
+                              onChange={(e) => setWd({ mapsUrl: e.target.value })}
+                            />
+                            {isSafeHttpUrl(wd.mapsUrl) && (
+                              <a href={wd.mapsUrl} target="_blank" rel="noopener noreferrer" className="pro-btn pro-btn-secondary pro-btn-sm" style={{ whiteSpace: 'nowrap' }}>
+                                <ExternalLink size={13} /><span>Test</span>
+                              </a>
+                            )}
+                          </div>
+                          <span className="pro-field-hint">Paste your exact Google Maps share link for “Get directions”.</span>
+                        </div>
+
+                        <div className="pro-form-group">
+                          <label className="pro-form-label">Google Maps Embed Link (Contact Map)</label>
+                          <input
+                            type="text"
+                            className="pro-input"
+                            placeholder="https://www.google.com/maps/embed?pb=... or paste <iframe>"
+                            value={wd.mapEmbedUrl || ''}
+                            onChange={(e) => setWd({ mapEmbedUrl: extractIframeSrc(e.target.value) })}
+                          />
+                          <span className="pro-field-hint">In Google Maps → Share → Embed a map, paste the URL or full iframe code.</span>
+                        </div>
+                      </div>
+
+                      <div style={{ border: '1px solid var(--adm-border)', borderRadius: 'var(--adm-radius-md)', overflow: 'hidden', height: 220, background: 'var(--adm-bg)' }}>
+                        <iframe
+                          title="Contact map preview"
+                          src={previewMapSrc}
+                          style={{ width: '100%', height: '100%', border: 0 }}
+                          loading="lazy"
+                          referrerPolicy="no-referrer-when-downgrade"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {websiteCheckResults && (
+                    <div className="pro-card">
+                      <div className="pro-card-header">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: 10 }}>
+                          <div className="pro-card-title-group">
+                            {websiteCheckResults.errors === 0
+                              ? <CheckCircle2 size={18} style={{ color: '#16a34a' }} />
+                              : <AlertCircle size={18} style={{ color: '#dc2626' }} />}
+                            <div>
+                              <h3>Website Details Check Report</h3>
+                              <p>
+                                {websiteCheckResults.errors === 0
+                                  ? 'All configured contact info, maps, and social links are valid.'
+                                  : `${websiteCheckResults.errors} item(s) need attention before saving.`}
+                              </p>
+                            </div>
+                          </div>
+                          <button type="button" className="pro-btn pro-btn-secondary pro-btn-sm" onClick={() => setWebsiteCheckResults(null)}>
+                            <X size={13} /><span>Dismiss</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="pro-card-body" style={{ display: 'grid', gap: 10 }}>
+                        {(websiteCheckResults.results || []).map((item) => {
+                          const badgeMap = {
+                            ok: { bg: '#dcfce7', color: '#166534', text: 'Working' },
+                            warn: { bg: '#fef3c7', color: '#92400e', text: 'Check' },
+                            error: { bg: '#fee2e2', color: '#991b1b', text: 'Issue' },
+                            muted: { bg: 'var(--adm-bg)', color: 'var(--adm-text-secondary)', text: 'Hidden' }
+                          };
+                          const b = badgeMap[item.status] || badgeMap.muted;
+                          return (
+                            <div
+                              key={item.key}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 12,
+                                padding: '10px 14px',
+                                border: '1px solid var(--adm-border)',
+                                borderRadius: 'var(--adm-radius-md)',
+                                background: 'var(--adm-surface-alt)',
+                                flexWrap: 'wrap'
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+                                <span style={{
+                                  padding: '3px 9px',
+                                  borderRadius: 999,
+                                  fontSize: '.7rem',
+                                  fontWeight: 700,
+                                  background: b.bg,
+                                  color: b.color,
+                                  flexShrink: 0
+                                }}>
+                                  {b.text}
+                                </span>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: '.84rem', fontWeight: 600, color: 'var(--adm-text-primary)' }}>{item.label}</div>
+                                  <div style={{ fontSize: '.76rem', color: 'var(--adm-text-secondary)', wordBreak: 'break-word' }}>{item.detail}</div>
+                                </div>
+                              </div>
+                              {item.testUrl && (
+                                <a
+                                  href={item.testUrl}
+                                  target={item.testUrl.startsWith('http') ? '_blank' : undefined}
+                                  rel={item.testUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
+                                  className="pro-btn pro-btn-secondary pro-btn-sm"
+                                  style={{ whiteSpace: 'nowrap' }}
+                                >
+                                  <ExternalLink size={12} /><span>Open</span>
+                                </a>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="pro-btn pro-btn-secondary"
+                      style={{ padding: '0 22px', height: 42 }}
+                      disabled={checkingWebsite}
+                      onClick={handleCheckWebsiteDetails}
+                    >
+                      {checkingWebsite ? <span className="pro-btn-spinner" /> : <CheckCircle2 size={16} />}
+                      <span>{checkingWebsite ? 'Checking...' : 'Check All Details'}</span>
+                    </button>
+                    <button type="submit" className="pro-btn pro-btn-gold" style={{ padding: '0 32px', height: 42 }} disabled={savingAction === 'media-website'}>
+                      {savingAction === 'media-website' ? <span className="pro-btn-spinner" /> : <Save size={16} />}
+                      <span>{savingAction === 'media-website' ? 'Saving Details...' : 'Save Website Details'}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            );
+          })()}
+
           {/* TAB 7: REVIEWS & TESTIMONIALS */}
-          {activeTab === 'workshops' && <WorkshopsAdmin onCountChange={setNewWorkshopRegs} />}
+          {activeTab === 'workshops' && (
+            <WorkshopsAdmin
+              onCountChange={setNewWorkshopRegs}
+              categories={siteSettings.serviceCategories || []}
+              onCreateCategory={(name) => saveNewCategory({ name })}
+            />
+          )}
 
           {activeTab === 'reviews' && (
             <div className="pro-table-container">
@@ -4477,10 +5246,11 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 <span style={{ fontSize: '.84rem', fontWeight: 600, color: 'var(--adm-text-primary)' }}>
                   Total Testimonials ({reviews.length})
                 </span>
-                <button className="pro-btn pro-btn-gold pro-btn-sm" onClick={() => setShowNewReviewModal(true)}>
-                  <Plus size={14} />
-                  <span>Add Review</span>
-                </button>
+                <span style={{ fontSize: '.8rem', color: 'var(--adm-text-secondary)' }}>
+                  {reviews.filter(r => r.approved === false).length > 0
+                    ? 'Hidden testimonials are waiting for your approval.'
+                    : 'Only testimonials marked “Shown on website” appear on the homepage.'}
+                </span>
               </div>
 
               <div className="pro-table-responsive">
@@ -4490,7 +5260,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                       <th>Client Name</th>
                       <th>Treatment</th>
                       <th>Rating</th>
-                      <th>Website Spotlight</th>
+                      <th>On website</th>
                       <th style={{ textAlign: 'right' }}>Actions</th>
                     </tr>
                   </thead>
@@ -4512,11 +5282,11 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                         </td>
                         <td onClick={(e) => e.stopPropagation()}>
                           <button
-                            className={`pro-btn-action ${r.featured ? 'wa' : ''}`}
-                            onClick={() => handleToggleReview(r.id, { featured: !r.featured })}
+                            className={`pro-btn-action ${r.approved !== false ? 'wa' : ''}`}
+                            onClick={() => handleToggleReview(r.id, { approved: r.approved === false })}
                           >
                             <Sparkles size={12} />
-                            <span>{r.featured ? 'Featured on Webpage' : 'CRM Only'}</span>
+                            <span>{r.approved !== false ? 'Shown on website' : 'Hidden · click to show'}</span>
                           </button>
                         </td>
                         <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
@@ -4872,15 +5642,18 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                       value={editingBooking.timeSlot}
                       onChange={(e) => setEditingBooking({ ...editingBooking, timeSlot: e.target.value })}
                     >
-                      <option>10:00 AM</option>
-                      <option>11:00 AM</option>
-                      <option>12:00 PM</option>
+                      <option>9:30 AM</option>
+                      <option>10:30 AM</option>
+                      <option>11:30 AM</option>
+                      <option>12:30 PM</option>
                       <option>1:30 PM</option>
                       <option>2:30 PM</option>
                       <option>3:30 PM</option>
                       <option>4:30 PM</option>
                       <option>5:30 PM</option>
                       <option>6:30 PM</option>
+                      <option>7:30 PM</option>
+                      <option>8:30 PM</option>
                     </select>
                   </div>
                 </div>
@@ -5022,15 +5795,18 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                       value={newBooking.timeSlot}
                       onChange={(e) => setNewBooking({ ...newBooking, timeSlot: e.target.value })}
                     >
-                      <option>10:00 AM</option>
-                      <option>11:00 AM</option>
-                      <option>12:00 PM</option>
+                      <option>9:30 AM</option>
+                      <option>10:30 AM</option>
+                      <option>11:30 AM</option>
+                      <option>12:30 PM</option>
                       <option>1:30 PM</option>
                       <option>2:30 PM</option>
                       <option>3:30 PM</option>
                       <option>4:30 PM</option>
                       <option>5:30 PM</option>
                       <option>6:30 PM</option>
+                      <option>7:30 PM</option>
+                      <option>8:30 PM</option>
                     </select>
                   </div>
                 </div>
@@ -5506,14 +6282,14 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                     </select>
                   </div>
                   <div className="pro-form-group">
-                    <label className="pro-form-label">Feature on Homepage</label>
+                    <label className="pro-form-label">Website</label>
                     <select
                       className="pro-form-select"
-                      value={newReview.featured ? 'yes' : 'no'}
-                      onChange={(e) => setNewReview({ ...newReview, featured: e.target.value === 'yes' })}
+                      value={newReview.approved ? 'yes' : 'no'}
+                      onChange={(e) => setNewReview({ ...newReview, approved: e.target.value === 'yes' })}
                     >
-                      <option value="yes">Yes - Spotlight on Homepage</option>
-                      <option value="no">No - Keep in CRM Only</option>
+                      <option value="yes">Show on website</option>
+                      <option value="no">Keep hidden</option>
                     </select>
                   </div>
                 </div>
@@ -5608,6 +6384,76 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 <button type="submit" className="pro-btn pro-btn-gold" disabled={savingAction === 'create-category'}>
                   {savingAction === 'create-category' && <span className="pro-btn-spinner" />}
                   <span>{savingAction === 'create-category' ? 'Creating Category...' : 'Create Category'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EDIT CATEGORY */}
+      {editingCategory && (
+        <div className="pro-modal-backdrop" onClick={() => setEditingCategory(null)}>
+          <div className="pro-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="pro-modal-header">
+              <div>
+                <h3>Edit Treatment Category</h3>
+                <p>Update category name, description, or cover photography</p>
+              </div>
+              <button className="pro-modal-close" onClick={() => setEditingCategory(null)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateCategory}>
+              <div className="pro-modal-body">
+                <div className="pro-form-group">
+                  <label className="pro-form-label">Category Name <span className="req">*</span></label>
+                  <input
+                    type="text"
+                    required
+                    className="pro-input"
+                    placeholder="e.g. Body Spa & Massage"
+                    value={editingCategory.name}
+                    onChange={(e) => setEditingCategory({ ...editingCategory, name: e.target.value })}
+                  />
+                  <span style={{ fontSize: '.74rem', color: 'var(--adm-text-secondary)', marginTop: 4, display: 'block' }}>
+                    Title displayed in the website service menu &amp; booking portal
+                  </span>
+                </div>
+
+                <div className="pro-form-group">
+                  <label className="pro-form-label">Description (Optional)</label>
+                  <textarea
+                    rows="2"
+                    className="pro-textarea"
+                    placeholder="Short summary of treatments in this category..."
+                    value={editingCategory.description}
+                    onChange={(e) => setEditingCategory({ ...editingCategory, description: e.target.value })}
+                  ></textarea>
+                </div>
+
+                <div className="pro-form-group">
+                  <label className="pro-form-label">Category Photography</label>
+                  <ImageDropzone
+                    previewUrl={editingCategory.image}
+                    onImageSelected={(dataUrl) => setEditingCategory({ ...editingCategory, image: dataUrl })}
+                    onRemove={() => setEditingCategory({ ...editingCategory, image: '' })}
+                    label="Drag & drop, paste (Ctrl+V), or click to upload Category Cover Photo"
+                    hint="PNG, JPG, or WebP • High resolution landscape recommended"
+                    previewHeight={60}
+                    previewWidth={80}
+                  />
+                </div>
+              </div>
+
+              <div className="pro-modal-footer">
+                <button type="button" className="pro-btn pro-btn-secondary" onClick={() => setEditingCategory(null)}>
+                  Cancel
+                </button>
+                <button type="submit" className="pro-btn pro-btn-gold" disabled={savingAction === 'edit-category'}>
+                  {savingAction === 'edit-category' && <span className="pro-btn-spinner" />}
+                  <span>{savingAction === 'edit-category' ? 'Saving Changes...' : 'Save Changes'}</span>
                 </button>
               </div>
             </form>

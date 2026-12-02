@@ -1,0 +1,60 @@
+/* Admin sign-in: one quiet card on a soft background */
+.al-page {
+  min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+  background:
+    radial-gradient(900px 500px at 12% -10%, #ECE0F1 0%, transparent 60%),
+    radial-gradient(800px 500px at 100% 110%, #F3E8D2 0%, transparent 55%),
+    #FAF7F3;
+  font-family: var(--nv-body, 'DM Sans', system-ui, sans-serif);
+  color: #28132F;
+}
+.al-card {
+  width: min(420px, 100%); background: #fff; border: 1px solid #E6DCE9; border-radius: 14px;
+  padding: 40px 36px 28px; box-shadow: 0 24px 60px -34px rgba(53, 16, 68, .45);
+}
+.al-brand { display: flex; justify-content: center; margin-bottom: 22px; }
+.al-brand img { max-height: 54px; max-width: 170px; object-fit: contain; }
+.al-card h1 {
+  font-family: var(--nv-display, 'Cormorant Garamond', Georgia, serif); font-weight: 500; font-size: 2rem;
+  color: #351044; text-align: center; margin: 0 0 6px; letter-spacing: -.01em;
+}
+.al-sub { text-align: center; color: #766D79; font-size: .92rem; line-height: 1.5; margin: 0 0 26px; }
+
+.al-error {
+  display: flex; gap: 10px; align-items: flex-start; background: #FDF1F1; color: #9B2C2C;
+  border: 1px solid #F3CACA; border-radius: 8px; padding: 11px 13px; font-size: .88rem; line-height: 1.45; margin-bottom: 18px;
+}
+.al-error svg { flex: none; margin-top: 2px; }
+
+.al-field { display: block; margin-bottom: 18px; }
+.al-field > span { display: block; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5B4A66; margin-bottom: 7px; }
+.al-field input {
+  width: 100%; height: 48px; padding: 0 14px; font: inherit; font-size: 1rem; color: #28132F; background: #FDFCFD;
+  border: 1px solid #D9CEDD; border-radius: 8px; transition: border-color .2s, box-shadow .2s;
+}
+.al-field input:focus { outline: none; border-color: #351044; box-shadow: 0 0 0 3px rgba(53, 16, 68, .12); }
+.al-pass { position: relative; }
+.al-pass input { padding-right: 46px; }
+.al-pass button {
+  position: absolute; top: 0; right: 0; height: 48px; width: 46px; display: grid; place-items: center;
+  background: none; border: 0; color: #766D79; cursor: pointer; border-radius: 0 8px 8px 0;
+}
+.al-pass button:hover { color: #351044; }
+
+.al-submit {
+  width: 100%; height: 50px; margin-top: 6px; border: 0; border-radius: 8px; cursor: pointer;
+  background: #351044; color: #fff; font: 600 .95rem var(--nv-body, 'DM Sans', sans-serif); letter-spacing: .02em;
+  transition: background .2s, opacity .2s;
+}
+.al-submit:hover:not(:disabled) { background: #482052; }
+.al-submit:disabled { opacity: .55; cursor: not-allowed; }
+
+.al-back {
+  display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 18px; padding: 10px;
+  background: none; border: 0; color: #766D79; font: inherit; font-size: .88rem; cursor: pointer;
+}
+.al-back:hover { color: #351044; }
+
+@media (max-width: 480px) {
+  .al-card { padding: 32px 22px 22px; border-radius: 12px; }
+}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, Calendar, Menu, X } from 'lucide-react';
 import { STUDIO } from '../lib/studio';
+import { resolveLogoStyle } from '../lib/brandStyle';
 
 const LINKS = [
   { label: 'Home', path: '/', match: (p, h) => p === '/' && h !== '#about' },
@@ -12,7 +13,9 @@ const LINKS = [
 
 export default function Header({
   logoText = STUDIO.tamilName,
+  logoStyle = null,
   logoImageUrl = '',
+  studio = STUDIO,
   currentPath = '/',
   onNavigate
 }) {
@@ -70,29 +73,34 @@ export default function Header({
   };
 
   const logo = logoImageUrl || '/nilavi-gold-logo.png';
+  const brandTitle = String(logoText || '').trim();
+  const brandCss = resolveLogoStyle(logoStyle, { dark: false });
   const isActive = (l) => l.match(currentPath, hash);
+
+  const tel = (studio.phoneDisplay || STUDIO.phoneDisplay).replace(/\s/g, '');
 
   return (
     <>
-      <header className={`nv-header ${scrolled ? 'is-scrolled' : ''}`}>
-        <div className="nv-topbar">
-          <div className="nv-wrap nv-topbar-inner">
-            <span>{STUDIO.hours}</span>
-            <span className="nv-topbar-dot" aria-hidden="true" />
-            <span>{STUDIO.locality}, {STUDIO.city}</span>
-            <span className="nv-topbar-dot nv-hide-sm" aria-hidden="true" />
-            <a className="nv-hide-sm" href={`tel:${STUDIO.phoneDisplay.replace(/\s/g, '')}`}>{STUDIO.phoneDisplay}</a>
-          </div>
+      <div className="nv-topbar">
+        <div className="nv-wrap nv-topbar-inner">
+          <span>{studio.hours}</span>
+          <span className="nv-topbar-dot" aria-hidden="true" />
+          <span>{studio.locality}, {studio.city}</span>
+          <span className="nv-topbar-dot nv-hide-sm" aria-hidden="true" />
+          <a className="nv-hide-sm" href={`tel:${tel}`}>{studio.phoneDisplay}</a>
         </div>
+      </div>
 
+      <header className={`nv-header ${scrolled ? 'is-scrolled' : ''}`}>
         <div className="nv-wrap nv-header-inner">
           <a
             href="/"
             className="nv-brand"
             onClick={(e) => { e.preventDefault(); go('/'); }}
-            aria-label={`${STUDIO.name} home`}
+            aria-label={`${brandTitle || studio.name} home`}
           >
-            <img src={logo} alt={logoText || STUDIO.name} className="nv-brand-logo" />
+            <img src={logo} alt={brandTitle || studio.name} className="nv-brand-logo" />
+            {brandTitle && <span className="nv-brand-text" style={brandCss}>{brandTitle}</span>}
           </a>
 
           <nav className="nv-nav" aria-label="Main navigation">
@@ -135,7 +143,10 @@ export default function Header({
       {open && (
         <div className="nv-drawer" id="nv-drawer" role="dialog" aria-modal="true" aria-label="Site navigation">
           <div className="nv-drawer-head">
-            <img src={logo} alt={STUDIO.name} className="nv-brand-logo" />
+            <span className="nv-brand">
+              <img src={logo} alt={brandTitle || studio.name} className="nv-brand-logo" />
+              {brandTitle && <span className="nv-brand-text" style={brandCss}>{brandTitle}</span>}
+            </span>
             <button type="button" className="nv-menu-btn" onClick={() => setOpen(false)} aria-label="Close navigation menu">
               <X size={22} />
             </button>
@@ -162,7 +173,7 @@ export default function Header({
               <Calendar size={16} strokeWidth={1.8} />
               <span>Book Appointment</span>
             </a>
-            <p>{STUDIO.hours}</p>
+            <p>{studio.hours}</p>
           </div>
         </div>
       )}

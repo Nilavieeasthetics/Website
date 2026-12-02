@@ -1,220 +1,103 @@
+import crypto from 'crypto';
 import rateLimiter from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
-import { UserModel } from '../models/user.js';
-import { verifyFirebaseIdToken } from '../config/firebase.js';
 
-const ALLOWED_ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN'];
+const SESSION_TTL = '12h';
+const COOKIE = 'nilavee_token';
 
-// Rate limiter to prevent brute force or DDoS on authentication routes
+// Rate limiter to slow down password guessing on the sign-in route
 export const LoginLimiter = rateLimiter({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 15, // Limit each IP to 15 login attempts per windowMs
+  windowMs: 15 * 60 * 1000,
+  max: 15,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     success: false,
-    message: 'Too many requests from this IP. Please try again after 15 minutes.'
+    message: 'Too many sign-in attempts. Please try again in 15 minutes.'
   }
 });
 
+const isProduction = () =>
+  process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+
+export const cookieOptions = () => ({
+  httpOnly: true,
+  secure: isProduction(),
+  sameSite: isProduction() ? 'none' : 'lax',
+  maxAge: 12 * 60 * 60 * 1000
+});
+
+export const COOKIE_NAME = COOKIE;
+
+const jwtSecret = () => process.env.JWT_SECRETE || process.env.JWT_SECRET || '';
+
+// Constant-time string comparison (hashes first so lengths never leak)
+function safeEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
 /**
- * Extracts Bearer token from request Authorization header or nilavee_token cookie
+ * Check a user id and password against ADMIN_USER / ADMIN_PASS (set in the
+ * server environment). Returns the admin profile on success, null otherwise.
+ * Throws when the server has no admin login configured.
  */
+export function checkAdminCredentials(username, password) {
+  const expectedUser = process.env.ADMIN_USER;
+  const expectedPass = process.env.ADMIN_PASS;
+  if (!expectedUser || !expectedPass || !jwtSecret()) {
+    const err = new Error('Admin sign-in is not configured on the server. Set ADMIN_USER, ADMIN_PASS and JWT_SECRETE.');
+    err.code = 'NOT_CONFIGURED';
+    throw err;
+  }
+  const userOk = safeEqual(String(username || '').trim().toLowerCase(), expectedUser.trim().toLowerCase());
+  const passOk = safeEqual(password || '', expectedPass);
+  if (!userOk || !passOk) return null;
+  return { username: expectedUser.trim(), name: 'Studio Admin', role: 'ADMIN' };
+}
+
+export function createSessionToken(admin) {
+  return jwt.sign({ sub: admin.username, role: admin.role, kind: 'admin' }, jwtSecret(), { expiresIn: SESSION_TTL });
+}
+
+/** Reads the Bearer token from the Authorization header or the session cookie. */
 export function readBearerToken(req) {
-  const authHeader = req.headers.authorization || req.headers.Authorization || '';
-  if (authHeader.startsWith('Bearer ')) {
-    return authHeader.slice(7).trim();
-  }
-  if (req.cookies && req.cookies.nilavee_token) {
-    return req.cookies.nilavee_token;
-  }
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) return authHeader.slice(7).trim();
+  if (req.cookies && req.cookies[COOKIE]) return req.cookies[COOKIE];
   return '';
 }
 
-/**
- * Core security verifier:
- * 1. Checks Firebase ID Token (or legacy signed JWT).
- * 2. Validates user existence & active status.
- * 3. Enforces that only SUPER_ADMIN or ADMIN can pass.
- */
-async function authenticateUser(req) {
-  const token = readBearerToken(req);
-  if (!token) {
-    return { ok: false, status: 401, message: 'Authorization token missing. Please sign in.' };
-  }
-
-  let email = '';
-  let firebaseUid = '';
-
-  // 1. Try Firebase Token verification first (strongest security)
+/** Returns the admin profile for a valid session token, otherwise null. */
+export function findSession(token) {
+  if (!token || typeof token !== 'string' || !jwtSecret()) return null;
   try {
-    const decodedFirebase = await verifyFirebaseIdToken(token);
-    email = (decodedFirebase.email || '').toLowerCase().trim();
-    firebaseUid = decodedFirebase.uid;
-    req.firebaseUser = decodedFirebase;
-  } catch (firebaseErr) {
-    // 2. Fallback check for legacy HMAC JWT if token wasn't Firebase format
-    try {
-      if (process.env.JWT_SECRETE) {
-        const decodedJwt = jwt.verify(token, process.env.JWT_SECRETE);
-        if (decodedJwt.id) {
-          const user = await UserModel.findById(decodedJwt.id);
-          if (user && user.isActive && ALLOWED_ADMIN_ROLES.includes(user.role)) {
-            req.user = user;
-            req.admin = {
-              id: user._id,
-              email: user.email,
-              name: user.name || 'Admin',
-              role: user.role
-            };
-            return { ok: true, user };
-          }
-        }
-      }
-    } catch {
-      // Both verifications failed
-    }
-
-    return {
-      ok: false,
-      status: 401,
-      message: 'Invalid or expired session token. Please sign in again.'
-    };
+    const decoded = jwt.verify(token, jwtSecret());
+    if (decoded.kind !== 'admin') return null;
+    return { username: decoded.sub, name: 'Studio Admin', role: decoded.role || 'ADMIN' };
+  } catch {
+    return null;
   }
-
-  // 3. User & Role Authorization Guard (Anti-Breach)
-  const adminEmails = (process.env.ADMIN_EMAIL || 'nilavee@gmail.com,liftabit.co@gmail.com')
-    .toLowerCase()
-    .split(',')
-    .map(e => e.trim());
-  const isConfiguredAdmin = email && adminEmails.includes(email);
-  let user = null;
-
-  try {
-    user = await UserModel.findOne({
-      $or: [
-        { firebaseUid: firebaseUid },
-        { email: email }
-      ]
-    });
-  } catch (err) {
-    console.error('[Auth Middleware] Database query error:', err.message);
-  }
-
-  // If user is not yet in MongoDB but is in designated Admin emails list, bootstrap them
-  if (!user && isConfiguredAdmin) {
-    try {
-      user = new UserModel({
-        firebaseUid: firebaseUid,
-        email: email,
-        name: 'Nilavi Admin',
-        role: 'SUPER_ADMIN',
-        isActive: true,
-        lastLogin: new Date()
-      });
-      await user.save();
-      console.log(`🛡️ Bootstrapped primary admin account in database for ${email}`);
-    } catch (saveErr) {
-      console.error('[Auth Middleware] Failed to bootstrap admin:', saveErr.message);
-    }
-  }
-
-  // If no user found in DB, check if email matches admin email directly
-  if (!user) {
-    if (isConfiguredAdmin) {
-      req.admin = { id: firebaseUid, email: email, name: 'Admin', role: 'SUPER_ADMIN' };
-      return { ok: true, user: req.admin };
-    }
-    return {
-      ok: false,
-      status: 403,
-      message: 'Access denied: Your account does not have administrator privileges.'
-    };
-  }
-
-  // Enforce account active status
-  if (!user.isActive) {
-    return {
-      ok: false,
-      status: 403,
-      message: 'Your administrator account has been deactivated.'
-    };
-  }
-
-  // Enforce Role-Based Access Control (RBAC)
-  if (!ALLOWED_ADMIN_ROLES.includes(user.role)) {
-    return {
-      ok: false,
-      status: 403,
-      message: 'Access denied: Administrator privileges required.'
-    };
-  }
-
-  // Update firebaseUid if not synced yet
-  if (!user.firebaseUid && firebaseUid) {
-    user.firebaseUid = firebaseUid;
-    user.save().catch(() => {});
-  }
-
-  req.user = user;
-  req.admin = {
-    id: user._id || firebaseUid,
-    email: user.email,
-    name: user.name || 'Admin',
-    role: user.role
-  };
-
-  return { ok: true, user };
 }
 
-/**
- * Strict middleware: Rejects request if not a verified Admin
- */
-export async function requireAdmin(req, res, next) {
-  const result = await authenticateUser(req);
-  if (!result.ok) {
-    return res.status(result.status).json({
-      success: false,
-      message: result.message
-    });
+/** Rejects the request unless it carries a valid admin session. */
+export function requireAdmin(req, res, next) {
+  const admin = findSession(readBearerToken(req));
+  if (!admin) {
+    return res.status(401).json({ success: false, message: 'Your session has ended. Please sign in again.' });
   }
+  req.admin = admin;
   next();
 }
 
-/**
- * Protect admin middleware alias
- */
 export const protectAdmin = requireAdmin;
 
-/**
- * Optional middleware: attaches user if authenticated, but does not block request
- */
-export async function attachAdmin(req, res, next) {
-  try {
-    const result = await authenticateUser(req);
-    if (result.ok) {
-      req.admin = result.user;
-    }
-  } catch {
-    // Non-blocking
-  }
+/** Attaches the admin when signed in but never blocks the request. */
+export function attachAdmin(req, res, next) {
+  const admin = findSession(readBearerToken(req));
+  if (admin) req.admin = admin;
   next();
-}
-
-/**
- * Compatibility session finder for optional review checks
- */
-export function findSession(token) {
-  if (!token || typeof token !== 'string') return null;
-  return { token: token.trim() };
-}
-
-export function createSession(username) {
-  return 'fb-session-' + Date.now();
-}
-
-export function destroySession(token) {
-  // Stateless tokens revoked via Firebase client
 }
 
 export default {
@@ -224,6 +107,6 @@ export default {
   LoginLimiter,
   readBearerToken,
   findSession,
-  createSession,
-  destroySession
+  createSessionToken,
+  checkAdminCredentials
 };

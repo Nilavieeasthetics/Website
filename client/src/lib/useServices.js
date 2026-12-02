@@ -1,38 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
-
-const CACHE_KEY = 'nilavi_services_data';
-
-const readCache = () => {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-};
+import { readCachedServices, fetchServices } from './siteCache';
 
 const norm = (v) => String(v || '').toLowerCase().trim();
 
 export const formatPrice = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
-// Loads active services from the existing /api/services endpoint and attaches
+// Loads active services from the shared siteCache (/api/services) and attaches
 // the category name and best available image. Nothing is invented: fields the
 // admin has not configured stay empty.
 export default function useServices(serviceCategories = [], servicesImages = {}) {
-  const [raw, setRaw] = useState(readCache);
-  const [loading, setLoading] = useState(() => readCache().length === 0);
+  const [raw, setRaw] = useState(readCachedServices);
+  const [loading, setLoading] = useState(() => readCachedServices().length === 0);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/services')
-      .then((r) => r.json())
-      .then((res) => {
+    fetchServices()
+      .then((data) => {
         if (cancelled) return;
-        if (res.success && Array.isArray(res.data)) {
-          setRaw(res.data);
+        if (Array.isArray(data)) {
+          setRaw(data);
           setError(false);
-          try { localStorage.setItem(CACHE_KEY, JSON.stringify(res.data)); } catch { /* storage unavailable */ }
         } else {
           setError(true);
         }

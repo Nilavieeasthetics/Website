@@ -6,6 +6,7 @@ import WorkshopRegistration from '../components/WorkshopRegistration';
 import { waLink, generalEnquiryMessage } from '../lib/whatsapp';
 import { STUDIO, WHATSAPP_NUMBER } from '../lib/studio';
 import { setPageMeta } from '../lib/seo';
+import { readCachedWorkshops, fetchWorkshops } from '../lib/siteCache';
 import {
   STATUS_LABELS, formatPrice, formatDate, formatTimeRange, workshopEnquiryMessage
 } from '../lib/workshops';
@@ -51,20 +52,21 @@ function Fee({ w }) {
 /* ----------------------------- list page ----------------------------- */
 
 function WorkshopList({ onNavigate, whatsappNumber }) {
-  const [items, setItems] = useState(null);
+  const [items, setItems] = useState(readCachedWorkshops);
   const [error, setError] = useState(false);
   const nav = go(onNavigate);
 
   useEffect(() => {
     setPageMeta({
-      title: 'Workshops & Training | Nilavee Beauty Studio, Coimbatore',
-      description: 'Professional beauty workshops and hands-on training at Nilavee, Periyanaickenpalayam, Coimbatore. Saree draping, facial training, skincare, makeup and more.'
+      title: 'Workshops & Training | Nilaviee Beauty Studio, Coimbatore',
+      description: 'Professional beauty workshops and hands-on training at Nilaviee, Periyanaickenpalayam, Coimbatore. Saree draping, facial training, skincare, makeup and more.'
     });
     let cancelled = false;
-    fetch('/api/workshops')
-      .then((r) => r.json())
-      .then((res) => { if (!cancelled) { if (res.success) setItems(res.data); else setError(true); } })
-      .catch(() => { if (!cancelled) setError(true); });
+    fetchWorkshops().then((data) => {
+      if (cancelled) return;
+      if (Array.isArray(data)) setItems(data);
+      else if (items === null) setError(true);
+    });
     return () => { cancelled = true; };
   }, []);
 
@@ -76,7 +78,7 @@ function WorkshopList({ onNavigate, whatsappNumber }) {
       <section className="nv-ws-hero">
         <div className="nv-wrap nv-ws-hero-grid">
           <div>
-            <span className="nv-eyebrow nv-eyebrow-light">Nilavee Academy</span>
+            <span className="nv-eyebrow nv-eyebrow-light">Nilaviee Academy</span>
             <h1 className="nv-ws-title">Learn. Practice. <em>Master.</em></h1>
             <p className="nv-ws-lead">
               Explore professional beauty workshops and hands-on training experiences designed to develop your skills and confidence.
@@ -108,8 +110,8 @@ function WorkshopList({ onNavigate, whatsappNumber }) {
             <div className="nv-ws-empty">
               <span className="nv-rule" aria-hidden="true" />
               <h2 className="nv-h2">Something Beautiful Is <em>Coming Soon.</em></h2>
-              <p>Stay connected with Nilavee for upcoming workshops and professional training opportunities.</p>
-              <a className="nv-btn nv-btn-primary" href={waLink(whatsappNumber, 'Hello Nilavee, please let me know when your next workshop is announced.')} target="_blank" rel="noopener noreferrer">
+              <p>Stay connected with Nilaviee for upcoming workshops and professional training opportunities.</p>
+              <a className="nv-btn nv-btn-primary" href={waLink(whatsappNumber, 'Hello Nilaviee, please let me know when your next workshop is announced.')} target="_blank" rel="noopener noreferrer">
                 <WhatsAppIcon size={17} /><span>Enquire on WhatsApp</span>
               </a>
             </div>
@@ -138,7 +140,7 @@ function WorkshopCard({ w, nav }) {
   return (
     <Reveal as="article" className="nv-ws-card">
       <a href={href} onClick={(e) => nav(e, href)} className="nv-ws-card-media" tabIndex={-1} aria-hidden="true">
-        {w.coverImage ? <img src={w.coverImage} alt="" loading="lazy" decoding="async" />
+        {w.coverImage ? <img src={w.coverImage} alt="" decoding="async" />
           : <span className="nv-card-fallback"><img src="/nilavi-gold-logo.png" alt="" /></span>}
         {w.date && (
           <span className="nv-ws-date">
@@ -173,7 +175,7 @@ function WorkshopCard({ w, nav }) {
 /* ---------------------------- detail page ---------------------------- */
 
 function WorkshopDetail({ slug, onNavigate, whatsappNumber }) {
-  const [w, setW] = useState(undefined); // undefined = loading, null = not found
+  const [w, setW] = useState(() => readCachedWorkshops()?.find((x) => x.slug === slug)); // undefined = loading, null = not found
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
@@ -194,8 +196,8 @@ function WorkshopDetail({ slug, onNavigate, whatsappNumber }) {
   useEffect(() => {
     if (w) {
       setPageMeta({
-        title: `${w.title} | Nilavee Workshops, Coimbatore`,
-        description: (w.shortDescription || w.description || `${w.title} at Nilavee Aesthetics & Beauty Studio.`).slice(0, 155),
+        title: `${w.title} | Nilaviee Workshops, Coimbatore`,
+        description: (w.shortDescription || w.description || `${w.title} at Nilaviee Aesthetics & Beauty Studio.`).slice(0, 155),
         image: w.coverImage,
         jsonLd: {
           '@context': 'https://schema.org',
