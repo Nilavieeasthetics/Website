@@ -1,18 +1,18 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
-import { findSession, readBearerToken, requireAdmin } from '../middleware/auth.js';
+import { attachAdmin, requireAdmin } from '../middleware/auth.js';
 import Review from '../models/review.js';
 import { pick } from '../utils/helpers.js';
 
 const router = express.Router();
 
 // GET all reviews from MongoDB (or only approved)
-router.get('/', async (req, res) => {
+router.get('/', attachAdmin, async (req, res) => {
   try {
     const { all } = req.query;
     let query = {};
     // Unapproved reviews are only visible to signed-in staff
-    if (!all || !findSession(readBearerToken(req))) {
+    if (!all || !req.admin) {
       query = { approved: { $ne: false } };
     }
     const list = await Review.find(query).sort({ createdAt: -1 }).lean();

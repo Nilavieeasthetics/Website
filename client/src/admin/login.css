@@ -49,6 +49,25 @@
 .al-submit:hover:not(:disabled) { background: #482052; }
 .al-submit:disabled { opacity: .55; cursor: not-allowed; }
 
+.al-divider {
+  position: relative; text-align: center; margin: 18px 0;
+}
+.al-divider::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #E6DCE9;
+}
+.al-divider span {
+  position: relative; display: inline-block; padding: 0 12px; background: #fff;
+  color: #766D79; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em;
+}
+
+.al-google {
+  width: 100%; height: 48px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: #fff; color: #28132F; border: 1px solid #D9CEDD; border-radius: 8px; cursor: pointer;
+  font: 600 .93rem var(--nv-body, 'DM Sans', sans-serif); transition: background .2s, border-color .2s;
+}
+.al-google:hover:not(:disabled) { background: #FAF7F3; border-color: #351044; }
+.al-google:disabled { opacity: .55; cursor: not-allowed; }
+
 .al-back {
   display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; margin-top: 18px; padding: 10px;
   background: none; border: 0; color: #766D79; font: inherit; font-size: .88rem; cursor: pointer;

@@ -1,5 +1,5 @@
-// Admin API helper: adds the session token to every request and signs the
-// user out as soon as the server says the session is no longer valid.
+import { signOut } from 'firebase/auth';
+import { auth } from '../config/firebase';
 
 const TOKEN_KEY = 'nilavi_admin_token';
 
@@ -34,11 +34,24 @@ export function onUnauthorized(handler) {
 }
 
 export async function adminFetch(url, options = {}) {
-  const token = getAdminToken();
+  let token = getAdminToken();
   const headers = { ...(options.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(url, { ...options, headers });
+  let res = await fetch(url, { ...options, headers });
+
+  // Refresh Firebase ID token once if it expired while the browser stayed open
+  if (res.status === 401 && auth?.currentUser) {
+    try {
+      const freshToken = await auth.currentUser.getIdToken(true);
+      setAdminToken(freshToken);
+      headers.Authorization = `Bearer ${freshToken}`;
+      res = await fetch(url, { ...options, headers });
+    } catch {
+      /* fall through to unauthorized handling */
+    }
+  }
+
   if (res.status === 401) {
     clearAdminToken();
     if (unauthorizedHandler) unauthorizedHandler();
@@ -46,24 +59,46 @@ export async function adminFetch(url, options = {}) {
   return res;
 }
 
-// Sign in with a user ID and password. Resolves to the admin profile or throws an Error with a readable message.
-export async function loginAdmin(username, password) {
+// Verify a signed-in Firebase user with the backend and persist the session token
+export async function loginWithFirebase(firebaseUser) {
+  const idToken = await firebaseUser.getIdToken();
+  setAdminToken(idToken);
+
+  const postLogin = () =>
+    fetch('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`
+      },
+      body: JSON.stringify({ idToken, email: firebaseUser.email })
+    });
+
   let res;
   try {
-    res = await fetch('/api/auth/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password })
-    });
+    res = await postLogin();
+    if (res.status === 502 || res.status === 503) {
+      await new Promise((r) => setTimeout(r, 1200));
+      res = await postLogin();
+    }
   } catch {
+    clearAdminToken();
     throw new Error('Cannot reach the server. Check your connection and try again.');
   }
+
   let data = {};
   try { data = await res.json(); } catch { /* non-JSON error page */ }
-  if (!res.ok || !data.success || !data.token) {
-    throw new Error(data.message || 'Sign-in failed. Please try again.');
+
+  if (!res.ok || !data.success || !data.user) {
+    clearAdminToken();
+    await signOut(auth).catch(() => {});
+    if (res.status === 403) {
+      throw new Error('Access Denied: This account is not registered with administrator privileges.');
+    }
+    throw new Error(data.message || 'Sign-in verification failed. Please try again.');
   }
-  setAdminToken(data.token);
+
+  setAdminToken(data.token || idToken);
   return data.user;
 }
 
@@ -79,9 +114,8 @@ export async function verifyAdminSession() {
       return null;
     }
     const data = await res.json();
-    return data.user || { username: 'admin', role: 'admin' };
+    return data.user || { username: 'admin', role: 'ADMIN' };
   } catch {
-    // Server unreachable: keep the token, but there is no confirmed session
     return null;
   }
 }
@@ -89,6 +123,7 @@ export async function verifyAdminSession() {
 export async function logoutAdmin() {
   const token = getAdminToken();
   clearAdminToken();
+  if (auth) await signOut(auth).catch(() => {});
   if (!token) return;
   try {
     await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
