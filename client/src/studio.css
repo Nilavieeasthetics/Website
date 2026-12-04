@@ -168,7 +168,8 @@ body { background: var(--nv-ivory); -webkit-font-smoothing: antialiased; }
 .nv-menu-nav button.has-bg:focus-visible .nv-menu-nav-bg,
 .nv-menu-nav button.has-bg.is-active .nv-menu-nav-bg { transform: translateX(0); }
 .nv-menu-body { min-width: 0; }
-.nv-menu-group { margin-bottom: clamp(36px, 5vw, 64px); }
+.nv-menu-group { padding: 0; margin-bottom: clamp(36px, 5vw, 64px); }
+.nv-menu-group:last-child { margin-bottom: 0; }
 .nv-menu-group-head { position: relative; overflow: hidden; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--nv-plum); }
 .nv-menu-group-head > h2,
 .nv-menu-group-head > span:not(.nv-menu-group-bg) { position: relative; z-index: 1; }

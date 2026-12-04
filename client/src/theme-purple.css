@@ -192,7 +192,9 @@ body { background: #2C143B; }
   box-shadow: 0 12px 30px -16px rgba(34, 16, 48, .38);
 }
 .nv-header .nv-brand-text { color: #2C143B; }
+.nv-header .nv-brand-sub { color: #76550C; }
 .nv-drawer .nv-brand-text { color: #F5C767; }
+.nv-drawer .nv-brand-sub { color: #E8DEC8; }
 .nv-nav-link { color: rgba(44, 20, 59, .86); transition: color .25s var(--nv-ease, ease); }
 .nv-nav-link:hover { color: #2C143B; }
 .nv-nav-link.is-active { color: #2C143B; font-weight: 600; }
@@ -382,6 +384,7 @@ body { background: #2C143B; }
 .nv-footer a:hover { color: #F5C767; }
 .nv-footer-brand p, .nv-footer-bottom { color: #E8DEC8; }
 .nv-footer-brand-text, .nv-footer-title { color: #F5C767; }
+.nv-footer-brand-sub { color: #E8DEC8; }
 .nv-footer-social a { border-color: rgba(245, 199, 103, .45); }
 .nv-footer-social a:hover { background: #F5C767; color: #2C143B; }
 .nv-footer-contact svg { color: #F5C767; }

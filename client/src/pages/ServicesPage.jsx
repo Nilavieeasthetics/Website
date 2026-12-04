@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Search, Calendar, ArrowLeft, ArrowRight, Clock, CheckCircle2, ChevronDown } from 'lucide-react';
 import ServiceCard from '../components/ServiceCard';
 import Reveal from '../components/Reveal';
@@ -50,6 +50,22 @@ function ServiceList({ services, loading, error, categories, servicesImages, onN
   const initialCat = useMemo(() => new URLSearchParams(window.location.search).get('category') || 'all', []);
   const [category, setCategory] = useState(initialCat);
   const [query, setQuery] = useState('');
+  const menuBodyRef = useRef(null);
+
+  const selectCategory = (id) => {
+    setCategory(id);
+    requestAnimationFrame(() => {
+      const target = menuBodyRef.current;
+      if (!target) return;
+      const headerH = document.querySelector('.nv-header')?.offsetHeight || 76;
+      const isStacked = window.innerWidth <= 820;
+      const navH = isStacked ? (document.querySelector('.nv-menu-nav')?.offsetHeight || 0) : 0;
+      const top = target.getBoundingClientRect().top + window.scrollY - headerH - navH - 20;
+      if (window.scrollY > top) {
+        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      }
+    });
+  };
 
   useEffect(() => {
     const origin = siteOrigin();
@@ -141,7 +157,7 @@ function ServiceList({ services, loading, error, categories, servicesImages, onN
                 type="button"
                 aria-pressed={category === t.id}
                 className={`${category === t.id ? 'is-active' : ''} ${t.imageUrl ? 'has-bg' : ''}`.trim()}
-                onClick={() => setCategory(t.id)}
+                onClick={() => selectCategory(t.id)}
               >
                 {t.imageUrl && (
                   <span
@@ -156,7 +172,7 @@ function ServiceList({ services, loading, error, categories, servicesImages, onN
             ))}
           </nav>
 
-          <div className="nv-menu-body">
+          <div className="nv-menu-body" ref={menuBodyRef}>
             {loading && services.length === 0 ? (
               <div className="nv-menu-group" aria-busy="true">
                 {[0, 1, 2, 3].map((i) => <div key={i} className="nv-row nv-skeleton" />)}

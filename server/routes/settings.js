@@ -146,6 +146,7 @@ const mergeWebsiteDetails = (saved) => ({
 
 const defaultSettings = {
   logoText: 'Nilaviee',
+  logoSubtitle: 'Aesthetics & Beauty Studio',
   logoStyle: { ...DEFAULT_LOGO_STYLE },
   logoImageUrl: '',
   heroTagline: '',
@@ -177,6 +178,9 @@ router.get('/', async (req, res) => {
     if (!settings.serviceCategories) {
       settings.serviceCategories = [];
     }
+    if (settings.logoSubtitle === undefined) {
+      settings.logoSubtitle = defaultSettings.logoSubtitle;
+    }
     settings.logoStyle = sanitizeLogoStyle(settings.logoStyle);
     settings.websiteDetails = mergeWebsiteDetails(settings.websiteDetails);
     res.json({ success: true, data: settings });
@@ -187,7 +191,7 @@ router.get('/', async (req, res) => {
 });
 
 const SETTINGS_FIELDS = [
-  'logoText', 'logoStyle', 'logoImageUrl', 'heroTagline', 'heroTitle', 'heroSubtitle', 'heroImageUrl',
+  'logoText', 'logoSubtitle', 'logoStyle', 'logoImageUrl', 'heroTagline', 'heroTitle', 'heroSubtitle', 'heroImageUrl',
   'websiteDetails', 'serviceCategories', 'servicesImages', 'galleryImages'
 ];
 
@@ -195,6 +199,10 @@ const SETTINGS_FIELDS = [
 const handleSaveSettings = async (req, res) => {
   try {
     const updates = pick(req.body, SETTINGS_FIELDS);
+
+    if (updates.logoSubtitle !== undefined) {
+      updates.logoSubtitle = cleanText(updates.logoSubtitle, 120);
+    }
 
     if (updates.logoStyle !== undefined) {
       updates.logoStyle = sanitizeLogoStyle(updates.logoStyle);

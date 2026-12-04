@@ -1,12 +1,12 @@
 export const LOGO_FONTS = [
   { id: 'Nilavi Logo Serif', label: 'Nilavi Logo Match (நிலவி · Sculpted Serif)', stack: "'Noto Serif Tamil', 'Cinzel', 'Playfair Display', Georgia, serif" },
-  { id: 'Cormorant Garamond', label: 'Cormorant Garamond (Editorial Serif)', stack: "'Cormorant Garamond', Georgia, serif" },
-  { id: 'Playfair Display', label: 'Playfair Display (Classic Luxury Serif)', stack: "'Playfair Display', Georgia, serif" },
-  { id: 'Bodoni Moda', label: 'Bodoni Moda (High-Fashion Serif)', stack: "'Bodoni Moda', Georgia, serif" },
-  { id: 'DM Serif Display', label: 'DM Serif Display (Bold Editorial)', stack: "'DM Serif Display', Georgia, serif" },
-  { id: 'Italiana', label: 'Italiana (Fine Boutique Serif)', stack: "'Italiana', Georgia, serif" },
-  { id: 'Cinzel', label: 'Cinzel (Royal Engraved)', stack: "'Cinzel', Georgia, serif" },
-  { id: 'Lora', label: 'Lora (Warm Contemporary Serif)', stack: "'Lora', Georgia, serif" },
+  { id: 'Cormorant Garamond', label: 'Cormorant Garamond (Editorial Serif)', stack: "'Cormorant Garamond', 'Noto Serif Tamil', Georgia, serif" },
+  { id: 'Playfair Display', label: 'Playfair Display (Classic Luxury Serif)', stack: "'Playfair Display', 'Noto Serif Tamil', Georgia, serif" },
+  { id: 'Bodoni Moda', label: 'Bodoni Moda (High-Fashion Serif)', stack: "'Bodoni Moda', 'Noto Serif Tamil', Georgia, serif" },
+  { id: 'DM Serif Display', label: 'DM Serif Display (Bold Editorial)', stack: "'DM Serif Display', 'Noto Serif Tamil', Georgia, serif" },
+  { id: 'Italiana', label: 'Italiana (Fine Boutique Serif)', stack: "'Italiana', 'Noto Serif Tamil', Georgia, serif" },
+  { id: 'Cinzel', label: 'Cinzel (Royal Engraved)', stack: "'Cinzel', 'Noto Serif Tamil', Georgia, serif" },
+  { id: 'Lora', label: 'Lora (Warm Contemporary Serif)', stack: "'Lora', 'Noto Serif Tamil', Georgia, serif" },
   { id: 'DM Sans', label: 'DM Sans (Modern Clean Sans)', stack: "'DM Sans', system-ui, sans-serif" },
   { id: 'Montserrat', label: 'Montserrat (Fashion Sans)', stack: "'Montserrat', system-ui, sans-serif" },
   { id: 'Poppins', label: 'Poppins (Geometric Sans)', stack: "'Poppins', system-ui, sans-serif" },
@@ -65,12 +65,17 @@ export const DEFAULT_LOGO_STYLE = {
   design: 'classic'
 };
 
+export function isExactTamilWordmark(text) {
+  const clean = String(text || '').trim();
+  return clean === 'நிலவீ' || clean === 'நிலவி';
+}
+
 export function resolveLogoStyle(logoStyle, { dark = false } = {}) {
   const s = { ...DEFAULT_LOGO_STYLE, ...(logoStyle && typeof logoStyle === 'object' ? logoStyle : {}) };
   const fontObj = LOGO_FONTS.find((f) => f.id === s.font) || LOGO_FONTS[0];
   const weight = LOGO_WEIGHTS.some((w) => w.id === String(s.weight)) ? Number(s.weight) : 600;
   const design = LOGO_DESIGNS.some((d) => d.id === s.design) ? s.design : 'classic';
-  const gold = dark ? 'var(--nv-gold-light, #E5CC96)' : 'var(--nv-gold-deep, #8A6A2C)';
+  const gold = dark ? '#FFE49E' : 'var(--nv-gold-deep, #8A6A2C)';
 
   const isSingleWeight = SINGLE_WEIGHT_FONTS.has(fontObj.id);
   const style = {

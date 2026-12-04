@@ -140,7 +140,9 @@ body { font-family: var(--nv-body); background: var(--nv-ivory); color: var(--nv
 .nv-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: var(--nv-header-h); }
 .nv-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
 .nv-brand-logo { height: 44px; width: auto; max-width: 180px; object-fit: contain; display: block; }
-.nv-brand-text { font: 600 clamp(1.18rem, 1.8vw, 1.48rem)/1 var(--nv-display); letter-spacing: .02em; color: var(--nv-plum); white-space: nowrap; }
+.nv-brand-copy { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.nv-brand-text { font: 600 clamp(1.22rem, 1.9vw, 1.56rem)/1 var(--nv-display); letter-spacing: .02em; color: var(--nv-plum); white-space: nowrap; }
+.nv-brand-sub { font: 600 .48rem/1.15 var(--nv-body); letter-spacing: .12em; padding-left: .12em; text-transform: uppercase; color: var(--nv-gold-deep); text-align: center; white-space: nowrap; }
 .nv-nav { display: flex; align-items: center; gap: clamp(18px, 2.2vw, 34px); }
 .nv-nav-link { position: relative; font: 500 .9rem/1 var(--nv-body); letter-spacing: .04em; color: var(--nv-ink); text-decoration: none; padding: 8px 0; }
 .nv-nav-link::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--nv-gold); transform: scaleX(0); transform-origin: left; transition: transform .35s var(--nv-ease); }
@@ -237,7 +239,9 @@ body { font-family: var(--nv-body); background: var(--nv-ivory); color: var(--nv
 .nv-footer-brand-link { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .nv-footer-logo { height: 56px; width: auto; max-width: 200px; object-fit: contain; margin-bottom: 20px; }
 .nv-footer-brand-link .nv-footer-logo { margin-bottom: 0; }
-.nv-footer-brand-text { font: 500 1.65rem/1 var(--nv-display); letter-spacing: .02em; color: var(--nv-gold-light); }
+.nv-footer-brand-copy { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.nv-footer-brand-text { font: 500 1.72rem/1 var(--nv-display); letter-spacing: .02em; color: var(--nv-gold-light); }
+.nv-footer-brand-sub { font: 600 .52rem/1.15 var(--nv-body); letter-spacing: .13em; padding-left: .13em; text-transform: uppercase; color: var(--nv-lavender); text-align: center; white-space: nowrap; }
 .nv-footer-brand p { color: var(--nv-lavender); line-height: 1.75; font-size: .94rem; max-width: 28em; }
 .nv-footer-social { display: flex; gap: 10px; margin-top: 22px; }
 .nv-footer-social a { width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(245, 199, 103,.4); border-radius: 50%; transition: background .3s, color .3s; }
@@ -313,6 +317,7 @@ body { font-family: var(--nv-body); background: var(--nv-ivory); color: var(--nv
   .nv-grid, .nv-quotes, .nv-why { grid-template-columns: 1fr; }
   .nv-header-cta { display: none; }
   .nv-brand-logo { height: 38px; }
+  .nv-brand-sub { font-size: .44rem; letter-spacing: .1em; padding-left: .1em; }
   .nv-hide-sm { display: none; }
   .nv-topbar { display: none; }
   .nv-hero-actions .nv-btn, .nv-cta-actions .nv-btn { width: 100%; }

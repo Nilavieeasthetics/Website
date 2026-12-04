@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, Calendar, Menu, X } from 'lucide-react';
 import { STUDIO } from '../lib/studio';
-import { resolveLogoStyle } from '../lib/brandStyle';
+import BrandMarkText, { BrandTaglineRule } from './BrandMarkText';
 
 const LINKS = [
   { label: 'Home', path: '/', match: (p, h) => p === '/' && h !== '#about' },
@@ -13,6 +13,7 @@ const LINKS = [
 
 export default function Header({
   logoText = STUDIO.tamilName,
+  logoSubtitle = '',
   logoStyle = null,
   logoImageUrl = '',
   studio = STUDIO,
@@ -74,8 +75,7 @@ export default function Header({
 
   const logo = logoImageUrl || '/nilavi-gold-logo.png';
   const brandTitle = String(logoText || '').trim();
-  const brandCss = resolveLogoStyle(logoStyle, { dark: false });
-  const drawerBrandCss = resolveLogoStyle(logoStyle, { dark: true });
+  const brandSub = String(logoSubtitle || '').trim();
   const isActive = (l) => l.match(currentPath, hash);
 
   const tel = (studio.phoneDisplay || STUDIO.phoneDisplay).replace(/\s/g, '');
@@ -101,7 +101,17 @@ export default function Header({
             aria-label={`${brandTitle || studio.name} home`}
           >
             <img src={logo} alt={brandTitle || studio.name} className="nv-brand-logo" />
-            {brandTitle && <span className="nv-brand-text" style={brandCss}>{brandTitle}</span>}
+            {(brandTitle || brandSub) && (
+              <span className="nv-brand-copy">
+                {brandTitle && <BrandMarkText text={brandTitle} logoStyle={logoStyle} dark={false} className="nv-brand-text" wordmarkHeight={30} />}
+                {brandSub && (
+                  <>
+                    <span className="nv-brand-sub">{brandSub}</span>
+                    <BrandTaglineRule dark={false} />
+                  </>
+                )}
+              </span>
+            )}
           </a>
 
           <nav className="nv-nav" aria-label="Main navigation">
@@ -146,7 +156,17 @@ export default function Header({
           <div className="nv-drawer-head">
             <span className="nv-brand">
               <img src={logo} alt={brandTitle || studio.name} className="nv-brand-logo" />
-              {brandTitle && <span className="nv-brand-text" style={drawerBrandCss}>{brandTitle}</span>}
+              {(brandTitle || brandSub) && (
+                <span className="nv-brand-copy">
+                  {brandTitle && <BrandMarkText text={brandTitle} logoStyle={logoStyle} dark={true} className="nv-brand-text" wordmarkHeight={28} />}
+                  {brandSub && (
+                    <>
+                      <span className="nv-brand-sub">{brandSub}</span>
+                      <BrandTaglineRule dark={true} />
+                    </>
+                  )}
+                </span>
+              )}
             </span>
             <button type="button" className="nv-menu-btn" onClick={() => setOpen(false)} aria-label="Close navigation menu">
               <X size={22} />

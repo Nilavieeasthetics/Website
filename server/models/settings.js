@@ -21,6 +21,10 @@ const settingsSchema = new mongoose.Schema({
     type: String,
     default: 'Nilaviee'
   },
+  logoSubtitle: {
+    type: String,
+    default: 'Aesthetics & Beauty Studio'
+  },
   logoStyle: {
     font: { type: String, default: 'Cormorant Garamond' },
     weight: { type: String, default: '600' },

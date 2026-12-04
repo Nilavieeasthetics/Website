@@ -3,9 +3,9 @@ import { MapPin, Phone, Mail, Clock, ArrowUpRight, Navigation } from 'lucide-rea
 import WhatsAppIcon from './WhatsAppIcon';
 import { STUDIO, WHATSAPP_NUMBER, mapsUrl, safeUrl } from '../lib/studio';
 import { generalEnquiryMessage, waLink } from '../lib/whatsapp';
-import { resolveLogoStyle } from '../lib/brandStyle';
+import BrandMarkText, { BrandTaglineRule } from './BrandMarkText';
 
-export default function Footer({ onNavigate, logoText = STUDIO.tamilName, logoStyle = null, logoImageUrl = '', studio = STUDIO, serviceCategories = [] }) {
+export default function Footer({ onNavigate, logoText = STUDIO.tamilName, logoSubtitle = '', logoStyle = null, logoImageUrl = '', studio = STUDIO, serviceCategories = [] }) {
   const go = (e, path) => {
     e.preventDefault();
     if (onNavigate) onNavigate(path);
@@ -13,6 +13,7 @@ export default function Footer({ onNavigate, logoText = STUDIO.tamilName, logoSt
   };
   const cats = (Array.isArray(serviceCategories) ? serviceCategories : []).slice(0, 6);
   const brandTitle = String(logoText || '').trim();
+  const brandSub = String(logoSubtitle || '').trim();
   const tel = (studio.phoneDisplay || STUDIO.phoneDisplay).replace(/\s/g, '');
   const waNumber = studio.whatsappNumber || WHATSAPP_NUMBER;
   const igUrl = safeUrl(studio.instagram);
@@ -26,7 +27,17 @@ export default function Footer({ onNavigate, logoText = STUDIO.tamilName, logoSt
           <div className="nv-footer-brand">
             <a href="/" className="nv-footer-brand-link" onClick={(e) => go(e, '/')} aria-label={`${brandTitle || studio.name} home`}>
               <img src={logoImageUrl || '/nilavi-gold-logo.png'} alt={brandTitle || studio.name} className="nv-footer-logo" />
-              {brandTitle && <span className="nv-footer-brand-text" style={resolveLogoStyle(logoStyle, { dark: true })}>{brandTitle}</span>}
+              {(brandTitle || brandSub) && (
+                <span className="nv-footer-brand-copy">
+                  {brandTitle && <BrandMarkText text={brandTitle} logoStyle={logoStyle} dark={true} className="nv-footer-brand-text" wordmarkHeight={36} />}
+                  {brandSub && (
+                    <>
+                      <span className="nv-footer-brand-sub">{brandSub}</span>
+                      <BrandTaglineRule dark={true} />
+                    </>
+                  )}
+                </span>
+              )}
             </a>
             <p>
               {studio.legalName} in {studio.locality}, {studio.city}. Personalised skin, hair and beauty care in a calm, hygienic studio.

@@ -71,7 +71,8 @@ import CustomerProfile from './CustomerProfile';
 import WorkshopsAdmin from './WorkshopsAdmin';
 import { HERO_DEFAULTS, cleanCopy } from '../lib/siteCopy';
 import { STUDIO, WHATSAPP_NUMBER, buildMapsEmbedUrl, isSafeHttpUrl, extractIframeSrc, formatPhoneDisplay, normalizeWaDigits } from '../lib/studio';
-import { LOGO_FONTS, LOGO_WEIGHTS, LOGO_DESIGNS, SINGLE_WEIGHT_FONTS, DEFAULT_LOGO_STYLE, resolveLogoStyle } from '../lib/brandStyle';
+import { LOGO_FONTS, LOGO_WEIGHTS, LOGO_DESIGNS, SINGLE_WEIGHT_FONTS, DEFAULT_LOGO_STYLE } from '../lib/brandStyle';
+import BrandMarkText, { BrandTaglineRule } from '../components/BrandMarkText';
 import '../admin.css';
 import '../admin-revamp.css';
 
@@ -723,6 +724,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
   const [reviews, setReviews] = useState([]);
   const [siteSettings, setSiteSettings] = useState({
     logoText: 'Nilaviee',
+    logoSubtitle: 'Aesthetics & Beauty Studio',
     logoStyle: { ...DEFAULT_LOGO_STYLE },
     logoImageUrl: '',
     heroTagline: '',
@@ -1076,6 +1078,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           heroTagline: cleanCopy(out.data.heroTagline),
           heroTitle: cleanCopy(out.data.heroTitle),
           heroSubtitle: cleanCopy(out.data.heroSubtitle),
+          logoSubtitle: out.data.logoSubtitle !== undefined ? out.data.logoSubtitle : 'Aesthetics & Beauty Studio',
           logoStyle: { ...DEFAULT_LOGO_STYLE, ...(out.data.logoStyle || {}) },
           websiteDetails: {
             ...(prev.websiteDetails || {}),
@@ -4424,6 +4427,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                           'brand',
                           {
                             logoText: siteSettings.logoText,
+                            logoSubtitle: siteSettings.logoSubtitle ?? '',
                             logoStyle: siteSettings.logoStyle || DEFAULT_LOGO_STYLE,
                             logoImageUrl: siteSettings.logoImageUrl
                           },
@@ -4465,6 +4469,45 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                           Displayed next to your logo in the header, mobile drawer, and footer (supports English &amp; Tamil)
                         </span>
                       </div>
+
+                      <div className="pro-form-group" style={{ flex: '1 1 320px' }}>
+                        <label className="pro-form-label">Brand Tagline / Subtitle (Below Logo)</label>
+                        <input
+                          type="text"
+                          className="pro-input"
+                          value={siteSettings.logoSubtitle ?? ''}
+                          onChange={(e) => setSiteSettings({ ...siteSettings, logoSubtitle: e.target.value })}
+                          placeholder="e.g. Aesthetics & Beauty Studio"
+                          maxLength={120}
+                        />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                          <span style={{ fontSize: '.72rem', color: 'var(--adm-text-secondary)' }}>Quick fill:</span>
+                          {['Aesthetics & Beauty Studio', 'Skin · Hair · Makeup · Wellness'].map((preset) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              className="pro-btn pro-btn-secondary pro-btn-sm"
+                              style={{ minHeight: 26, padding: '0 10px', fontSize: '.74rem' }}
+                              onClick={() => setSiteSettings({ ...siteSettings, logoSubtitle: preset })}
+                            >
+                              {preset}
+                            </button>
+                          ))}
+                          {siteSettings.logoSubtitle && (
+                            <button
+                              type="button"
+                              className="pro-btn pro-btn-secondary pro-btn-sm"
+                              style={{ minHeight: 26, padding: '0 10px', fontSize: '.74rem' }}
+                              onClick={() => setSiteSettings({ ...siteSettings, logoSubtitle: '' })}
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                        <span style={{ fontSize: '.74rem', color: 'var(--adm-text-secondary)', marginTop: 4, display: 'block' }}>
+                          Shown centered beneath your logo and brand name in the navbar and footer (leave blank to hide)
+                        </span>
+                      </div>
                     </div>
 
                     {(() => {
@@ -4475,6 +4518,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                       }));
                       const previewImg = siteSettings.logoImageUrl || '/nilavi-gold-logo.png';
                       const previewTitle = (siteSettings.logoText || '').trim() || 'Nilaviee';
+                      const previewSub = String(siteSettings.logoSubtitle ?? '').trim();
                       return (
                         <>
                           <div className="pro-form-row" style={{ marginTop: 12 }}>
@@ -4526,10 +4570,24 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                               gap: 12
                             }}>
                               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                                <img src={previewImg} alt="" style={{ height: 38, width: 'auto', objectFit: 'contain' }} />
-                                <span style={{ fontSize: '1.38rem', lineHeight: 1.05, color: '#351044', whiteSpace: 'nowrap', ...resolveLogoStyle(ls, { dark: false }) }}>
-                                  {previewTitle}
-                                </span>
+                                <img src={previewImg} alt="" style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
+                                <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 0 }}>
+                                  <BrandMarkText
+                                    text={previewTitle}
+                                    logoStyle={ls}
+                                    dark={false}
+                                    wordmarkHeight={28}
+                                    style={{ fontSize: '1.42rem', lineHeight: 1.05, color: '#2C143B', whiteSpace: 'nowrap' }}
+                                  />
+                                  {previewSub && (
+                                    <>
+                                      <span style={{ fontSize: '.48rem', fontWeight: 600, letterSpacing: '.12em', paddingLeft: '.12em', textTransform: 'uppercase', color: '#76550C', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                        {previewSub}
+                                      </span>
+                                      <BrandTaglineRule dark={false} />
+                                    </>
+                                  )}
+                                </div>
                               </div>
                               <span style={{ fontSize: '.68rem', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#766D79' }}>Header</span>
                             </div>
@@ -4538,17 +4596,31 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                               padding: '14px 18px',
                               borderRadius: 'var(--adm-radius-md)',
                               border: '1px solid rgba(229,204,150,.35)',
-                              background: '#351044',
+                              background: '#2C143B',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               gap: 12
                             }}>
                               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                                <img src={previewImg} alt="" style={{ height: 38, width: 'auto', objectFit: 'contain' }} />
-                                <span style={{ fontSize: '1.38rem', lineHeight: 1.05, color: '#E5CC96', whiteSpace: 'nowrap', ...resolveLogoStyle(ls, { dark: true }) }}>
-                                  {previewTitle}
-                                </span>
+                                <img src={previewImg} alt="" style={{ height: 42, width: 'auto', objectFit: 'contain' }} />
+                                <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 0 }}>
+                                  <BrandMarkText
+                                    text={previewTitle}
+                                    logoStyle={ls}
+                                    dark={true}
+                                    wordmarkHeight={28}
+                                    style={{ fontSize: '1.42rem', lineHeight: 1.05, color: '#F5C767', whiteSpace: 'nowrap' }}
+                                  />
+                                  {previewSub && (
+                                    <>
+                                      <span style={{ fontSize: '.48rem', fontWeight: 600, letterSpacing: '.12em', paddingLeft: '.12em', textTransform: 'uppercase', color: '#E8DEC8', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                                        {previewSub}
+                                      </span>
+                                      <BrandTaglineRule dark={true} />
+                                    </>
+                                  )}
+                                </div>
                               </div>
                               <span style={{ fontSize: '.68rem', fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#E8DDED' }}>Footer</span>
                             </div>

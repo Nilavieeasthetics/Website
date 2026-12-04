@@ -241,6 +241,7 @@ export default function App() {
       <div className="site-wrapper">
         <Header
           logoText={siteSettings?.logoText || 'நிலவீ'}
+          logoSubtitle={siteSettings?.logoSubtitle !== undefined ? siteSettings.logoSubtitle : 'Aesthetics & Beauty Studio'}
           logoStyle={siteSettings?.logoStyle}
           logoImageUrl={siteSettings?.logoImageUrl || ''}
           studio={studio}
@@ -251,6 +252,7 @@ export default function App() {
         <Footer
           onNavigate={navigateTo}
           logoText={siteSettings?.logoText || 'நிலவீ'}
+          logoSubtitle={siteSettings?.logoSubtitle !== undefined ? siteSettings.logoSubtitle : 'Aesthetics & Beauty Studio'}
           logoStyle={siteSettings?.logoStyle}
           logoImageUrl={siteSettings?.logoImageUrl || ''}
           studio={studio}
