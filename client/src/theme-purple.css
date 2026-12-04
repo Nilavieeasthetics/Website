@@ -1,0 +1,429 @@
+/* ==========================================================================
+   ROYAL PURPLE & CHAMPAGNE GOLD THEME
+   Colour-only layer, loaded last. Changes nothing but colour: no sizes,
+   spacing, type, radius, layout or motion.
+
+   Palette (client-specified)
+     Deep Royal Purple  #2C143B   dominant: page, navbar, footer, hero bands
+     Warm Ivory         #F7F3E8   text on purple, light sections, cards
+     Champagne Gold     #F5C767   CTAs, icons, borders, active / hover accents
+     Beige              #E8DEC8   secondary surfaces, dividers, muted text on purple
+   Derived (not new hues): purple lifts #3A1D50 / #4B2A63 / #5A3375 for gradients
+   and hovers, #221030 for the deepest footer edge; #76550C is champagne gold
+   darkened (#76550C) ONLY for small gold labels on ivory (contrast); muted text is the
+   purple at 74% opacity.
+
+   Model
+     Page canvas is purple. Purple bands: topbar, navbar, hero, intro, gallery,
+     why-us, footer, page heroes, workshop heroes, booking summary. Ivory / beige
+     bands: services, testimonials, closing CTA wrapper, booking + contact
+     bodies, menu and workshop content. Cards on purple are ivory; cards on
+     light bands are the opposite tone (ivory on beige, beige on ivory) with a
+     champagne hairline so they never blend into their parent.
+   ========================================================================== */
+
+:root,
+:root:root {
+  /* ---- Brand palette (nv-* design system; every component reads these) ---- */
+  --nv-plum: #2C143B;
+  --nv-aubergine: #4B2A63;
+  --nv-lavender: #E8DEC8;
+  --nv-lavender-soft: #E8DEC8;
+  --nv-ivory: #F7F3E8;
+  --nv-sand: #E8DEC8;
+  --nv-blush: #E8DEC8;
+  --nv-white: #F7F3E8;
+  --nv-night: #2C143B;
+  --nv-gold: #F5C767;
+  --nv-gold-deep: #76550C;
+  --nv-gold-light: #F5C767;
+  --nv-ink: #2C143B;
+  --nv-muted: rgba(44, 20, 59, .74);
+  --nv-line: #E8DEC8;
+  --nv-line-gold: rgba(245, 199, 103, .5);
+  --nv-shadow: 0 18px 40px -22px rgba(44, 20, 59, .35);
+
+  /* ---- Legacy tokens (index.css / grand.css) ---- */
+  --gold-primary: #F5C767; --gold-rich: #F5C767; --gold-champagne: #F5C767;
+  --gold-soft: #E8DEC8; --gold-pale: #F7F3E8;
+  --purple-deep: #2C143B; --purple-muted: rgba(44, 20, 59, .74); --purple-soft: #E8DEC8;
+  --bg-main: #F7F3E8; --bg-card: #F7F3E8; --bg-muted: #E8DEC8;
+  --text-primary: #2C143B; --text-secondary: rgba(44, 20, 59, .74); --border-color: #E8DEC8;
+  --brand-gold: #F5C767; --brand-gold-hover: #F5C767; --brand-gold-light: #E8DEC8; --brand-gold-border: #E8DEC8;
+  --brand-purple: #2C143B; --brand-purple-hover: #4B2A63; --brand-purple-light: #E8DEC8; --brand-purple-subtle: rgba(44, 20, 59, .06);
+  --brand-bg: #F7F3E8; --brand-surface: #F7F3E8; --brand-text: #2C143B; --brand-muted: rgba(44, 20, 59, .74); --brand-border: #E8DEC8;
+  --p900: #2C143B; --p800: #2C143B; --p700: #4B2A63; --p600: #5A3375; --p500: rgba(44, 20, 59, .74);
+  --p300: #E8DEC8; --p200: #E8DEC8; --p100: #E8DEC8; --p50: #F7F3E8;
+  --g700: #76550C; --g600: #F5C767; --g500: #F5C767; --g400: #F5C767; --g300: #F5C767; --g100: #E8DEC8; --g50: #F7F3E8;
+  --paper: #F7F3E8; --ink: #2C143B; --muted: rgba(44, 20, 59, .74); --line: #E8DEC8;
+  --gold-grad: linear-gradient(110deg, #F5C767 0%, #F5C767 45%, #F5C767 75%, #F5C767 100%);
+  --gold-grad-soft: linear-gradient(135deg, #E8DEC8 0%, #E8DEC8 100%);
+
+  /* ---- Admin tokens ---- */
+  --adm-primary: #2C143B; --adm-primary-hover: #4B2A63; --adm-primary-light: #E8DEC8;
+  --adm-primary-border: #E8DEC8; --adm-primary-subtle: rgba(44, 20, 59, .06);
+  --adm-accent: #F5C767; --adm-accent-hover: #F5C767; --adm-accent-light: #E8DEC8; --adm-accent-border: #F5C767;
+  --adm-night: #2C143B; --adm-night-2: #2C143B;
+  --adm-foil: linear-gradient(115deg, #F5C767 0%, #F5C767 45%, #F5C767 75%, #F5C767 100%);
+  --adm-foil-wide: linear-gradient(135deg, #F5C767 0%, #F5C767 50%, #F5C767 100%);
+  --adm-bg: #F7F3E8; --adm-surface: #F7F3E8; --adm-surface-alt: #F7F3E8;
+  --adm-text-primary: #2C143B; --adm-text-secondary: rgba(44, 20, 59, .74); --adm-text-tertiary: #8B7B96;
+  --adm-border: #E8DEC8; --adm-border-subtle: #E8DEC8;
+  --adm-neutral-bg: #E8DEC8; --adm-neutral-text: #2C143B; --adm-neutral-border: #E8DEC8;
+}
+
+.site-wrapper {
+  --gold-primary: #F5C767; --gold-rich: #F5C767; --gold-deep: #76550C;
+  --gold-champagne: #F5C767; --gold-bright: #F5C767; --gold-soft: #E8DEC8; --gold-pale: #F7F3E8;
+  --gold-hairline: rgba(245, 199, 103, .5);
+  --purple-deep: #2C143B; --purple-muted: rgba(44, 20, 59, .74); --purple-soft: #E8DEC8;
+  --night: #2C143B; --night-2: #2C143B;
+  --bg-main: #F7F3E8; --bg-card: #F7F3E8; --bg-muted: #E8DEC8;
+  --text-primary: #2C143B; --text-secondary: rgba(44, 20, 59, .74); --border-color: #E8DEC8;
+  --brand-purple: #2C143B; --brand-purple-hover: #4B2A63; --brand-purple-light: #E8DEC8;
+  --p900: #2C143B; --p800: #2C143B; --p600: #5A3375; --p500: rgba(44, 20, 59, .74); --p100: #E8DEC8; --p50: #F7F3E8;
+  --g700: #76550C; --g600: #F5C767; --g500: #F5C767; --g400: #F5C767; --g300: #F5C767; --g100: #E8DEC8; --g50: #F7F3E8;
+  --gold-text-grad: linear-gradient(100deg, #76550C 0%, #F5C767 50%, #76550C 100%);
+  --gold-foil-wide: linear-gradient(120deg, #F5C767 0%, #F5C767 50%, #F5C767 100%);
+  --gold-grad: linear-gradient(#F5C767, #F5C767);
+  --gold-grad-soft: linear-gradient(135deg, #E8DEC8 0%, #E8DEC8 100%);
+  background: var(--nv-ivory);
+}
+
+body { background: #2C143B; }
+.site-wrapper { background-color: #2C143B; color: var(--nv-ink); }
+::selection { background: #F5C767; color: #2C143B; }
+.site-wrapper ::selection { background: #F5C767; color: #2C143B; }
+:focus-visible { outline-color: #F5C767; }
+.site-wrapper :focus-visible { outline-color: #F5C767; }
+.nv-header :focus-visible, .nv-section :focus-visible, .tm-section :focus-visible, .ct-section :focus-visible, .bk-wizard-main-section :focus-visible { outline-color: #2C143B; }
+.gold-text { color: var(--nv-gold-deep); }
+
+/* ==========================================================================
+   DARK SCOPES: the only purple surfaces; text flips to light here
+   ========================================================================== */
+.nv-topbar, .nv-hero, .nv-why-section, .nv-cta, .nv-footer,
+.nv-ws-hero, .nv-ws-detail-hero, .nv-drawer, .bk-aside {
+  --nv-ink: #F7F3E8;
+  --nv-muted: #E8DEC8;
+  --nv-line: rgba(245, 199, 103, .28);
+  --nv-line-gold: rgba(245, 199, 103, .5);
+  --nv-gold-deep: #F5C767;
+  --gold-text-grad: linear-gradient(100deg, #F5C767 0%, #F5C767 42%, #F5C767 70%, #F5C767 100%);
+  color: #E8DEC8;
+}
+/* Newly purple bands: flip ink + headings to ivory, accents to gold */
+.nv-intro-section, .gl-section, .nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero {
+  --nv-plum: #F7F3E8; --nv-aubergine: #E8DEC8; --nv-ink: #F7F3E8; --nv-muted: #E8DEC8;
+  --nv-line: rgba(245, 199, 103, .3); --nv-line-gold: rgba(245, 199, 103, .5); --nv-gold-deep: #F5C767;
+  --gold-text-grad: linear-gradient(100deg, #F5C767, #F5C767);
+  color: #E8DEC8;
+}
+:is(.nv-intro-section, .gl-section, .nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero) :is(h1, h2, h3, .nv-h2, .nv-h3, .nv-page-title) { color: #F7F3E8; }
+:is(.nv-intro-section, .gl-section, .nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero) :is(h1, h2, h3) em { color: #F5C767; }
+:is(.nv-intro-section, .gl-section, .nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero) .nv-btn-primary { background: #F5C767; border-color: #F5C767; color: #2C143B; }
+:is(.nv-intro-section, .gl-section, .nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero) .nv-btn-primary:hover { background: #F7F3E8; border-color: #F7F3E8; color: #2C143B; }
+:is(.nv-intro-section, .gl-section, .nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero) .nv-btn-outline { background: transparent; color: #F5C767; border-color: #F5C767; }
+:is(.nv-intro-section, .gl-section, .nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero) .nv-btn-outline:hover { background: #F5C767; color: #2C143B; }
+:is(.nv-intro-section, .gl-section, .nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero) :is(.nv-textlink, .nv-link, .nv-back) { color: #F5C767; border-bottom-color: #F5C767; }
+.gl-filters button { color: #F7F3E8; border-color: rgba(245, 199, 103, .5); background: transparent; }
+.gl-filters button:hover { color: #F5C767; border-color: #F5C767; }
+.gl-filters button[aria-pressed="true"] { background: #F5C767; border-color: #F5C767; color: #2C143B; }
+.nv-intro-frame { background: #4B2A63; }
+.nv-hero .nv-h2, .nv-hero .nv-h3, .nv-hero .nv-hero-title, .nv-hero .nv-page-title,
+.nv-why-section .nv-h2, .nv-why-section .nv-h3, .nv-cta .nv-h2,
+.nv-ws-hero .nv-h2, .nv-ws-detail-hero .nv-h2, .nv-ws-detail-hero .nv-page-title,
+.nv-hero .nv-hero-title, .nv-drawer-link { color: #F7F3E8; }
+.nv-hero .nv-hero-title em, .nv-cta .nv-h2 em, .nv-why-section .nv-h2 em,
+.nv-ws-detail-hero .nv-page-title em, .nv-ws-title em { color: #F5C767; }
+
+.nv-hero .nv-btn-primary, .nv-cta .nv-btn-primary, .nv-ws-hero .nv-btn-primary, .nv-ws-detail-hero .nv-btn-primary,
+.nv-why-section .nv-btn-primary, .nv-drawer .nv-btn-primary {
+  background: linear-gradient(135deg, #F5C767 0%, #F5C767 60%, #F5C767 100%);
+  color: #2C143B; border-color: #F5C767;
+}
+.nv-hero .nv-btn-primary:hover, .nv-cta .nv-btn-primary:hover, .nv-ws-hero .nv-btn-primary:hover,
+.nv-ws-detail-hero .nv-btn-primary:hover, .nv-why-section .nv-btn-primary:hover, .nv-drawer .nv-btn-primary:hover {
+  background: #F5C767; border-color: #F5C767; color: #2C143B;
+}
+.nv-hero .nv-btn-outline, .nv-cta .nv-btn-outline, .nv-ws-hero .nv-btn-outline, .nv-ws-detail-hero .nv-btn-outline,
+.nv-drawer .nv-btn-outline {
+  background: transparent; color: #F5C767; border-color: #F5C767;
+}
+.nv-hero .nv-btn-outline:hover, .nv-cta .nv-btn-outline:hover, .nv-ws-hero .nv-btn-outline:hover,
+.nv-ws-detail-hero .nv-btn-outline:hover, .nv-drawer .nv-btn-outline:hover {
+  background: #F5C767; color: #2C143B; border-color: #F5C767;
+}
+.nv-hero .nv-textlink, .nv-cta .nv-textlink, .nv-ws-hero .nv-textlink, .nv-ws-detail-hero .nv-textlink,
+.nv-hero .nv-link, .nv-ws-detail-hero .nv-link { color: #F5C767; border-bottom-color: #F5C767; }
+.nv-hero .nv-textlink:hover, .nv-cta .nv-textlink:hover, .nv-ws-hero .nv-textlink:hover,
+.nv-ws-detail-hero .nv-textlink:hover { color: #F7F3E8; }
+.nv-btn-ghost-light { color: #F7F3E8; border-color: rgba(245, 199, 103, .6); }
+.nv-btn-ghost-light:hover { background: #F5C767; color: #2C143B; border-color: #F5C767; }
+
+/* ---------- Light-surface buttons ---------- */
+.nv-btn-primary { background: #2C143B; border-color: #2C143B; color: #F7F3E8; }
+.nv-btn-primary:hover { background: #4B2A63; border-color: #4B2A63; color: #F7F3E8; }
+.nv-btn-outline { color: #2C143B; border-color: #2C143B; }
+.nv-btn-outline:hover { background: #2C143B; color: #F5C767; }
+.nv-btn-gold { background: #F5C767; border-color: #F5C767; color: #2C143B; }
+.nv-btn-gold:hover { background: #F5C767; border-color: #F5C767; color: #2C143B; }
+.nv-btn-wa { background: #1FA855; color: #F7F3E8; border-color: #1FA855; }
+.nv-textlink { color: #2C143B; border-bottom-color: #F5C767; }
+.nv-textlink:hover { color: #5A3375; }
+
+/* ==========================================================================
+   NAVBAR
+   ========================================================================== */
+.nv-topbar { background: #221030; color: #E8DEC8; border-bottom: 1px solid rgba(245, 199, 103, .3); }
+.nv-topbar-dot { background: #F5C767; }
+.nv-header, .nv-header.is-scrolled {
+  --nv-ink: #2C143B;
+  --nv-muted: rgba(44, 20, 59, .74);
+  --nv-line: #E8DEC8;
+  --nv-gold-deep: #76550C;
+  background: #F7F3E8;
+  color: #2C143B;
+  border-bottom: 1px solid #E8DEC8;
+  box-shadow: 0 10px 28px -18px rgba(44, 20, 59, .28);
+}
+.nv-header.is-scrolled {
+  border-bottom-color: rgba(245, 199, 103, .75);
+  box-shadow: 0 12px 30px -16px rgba(34, 16, 48, .38);
+}
+.nv-header .nv-brand-text { color: #2C143B; }
+.nv-drawer .nv-brand-text { color: #F5C767; }
+.nv-nav-link { color: rgba(44, 20, 59, .86); transition: color .25s var(--nv-ease, ease); }
+.nv-nav-link:hover { color: #2C143B; }
+.nv-nav-link.is-active { color: #2C143B; font-weight: 600; }
+.nv-nav-link::after { background: #F5C767; }
+.nv-header .nv-btn-primary {
+  background: #2C143B;
+  color: #F7F3E8;
+  border-color: #2C143B;
+}
+.nv-header .nv-btn-primary:hover {
+  background: #4B2A63;
+  border-color: #4B2A63;
+  color: #F7F3E8;
+}
+.nv-header .nv-btn-outline {
+  background: transparent;
+  color: #2C143B;
+  border-color: #2C143B;
+}
+.nv-header .nv-btn-outline:hover {
+  background: #2C143B;
+  color: #F5C767;
+  border-color: #2C143B;
+}
+.nv-menu-btn { background: rgba(44, 20, 59, .05); color: #2C143B; border-color: #E8DEC8; }
+.nv-menu-btn:hover { background: rgba(44, 20, 59, .12); border-color: #2C143B; }
+.nv-drawer { background: linear-gradient(180deg, #3A1D50 0%, #2C143B 100%); }
+.nv-drawer-link { border-color: rgba(245, 199, 103, .25); }
+.nv-drawer-nav { border-color: rgba(245, 199, 103, .25); }
+.nv-drawer-link.is-active { color: #F5C767; }
+.nv-drawer-foot { color: #E8DEC8; }
+
+/* ==========================================================================
+   SECTION RHYTHM
+   ========================================================================== */
+.nv-hero {
+  background:
+    radial-gradient(760px 460px at 88% 0%, rgba(90, 51, 117, .55), transparent 70%),
+    radial-gradient(520px 340px at 0% 100%, rgba(245, 199, 103, .14), transparent 70%),
+    linear-gradient(180deg, #3A1D50 0%, #2C143B 100%);
+}
+.nv-hero-lead { color: #E8DEC8; }
+.nv-hero-kicker { color: #F5C767; }
+.nv-hero-kicker i { background: #F5C767; }
+.nv-hero-visual::after { border-color: #F5C767; }
+.nv-hero-frame, .nv-hero-arch { background: #4B2A63; }
+.nv-hero-placeholder, .nv-intro-fallback, .nv-card-fallback { background: linear-gradient(160deg, #5A3375, #2C143B); }
+.nv-facts-strip, .nv-facts-strip li + li { border-color: rgba(245, 199, 103, .3); }
+.nv-facts-strip li { color: #F7F3E8; }
+.nv-facts-strip svg { color: #F5C767; }
+.nv-facts-strip small { color: #E8DEC8; }
+
+.nv-intro-section { background: linear-gradient(180deg, #2C143B 0%, #3A1D50 100%); border-top: 1px solid rgba(245, 199, 103, .3); }
+#services.nv-section { background: var(--nv-sand); }
+.gl-section { background: #2C143B; }
+.tm-section { background: linear-gradient(180deg, #E8DEC8 0%, #E8DEC8 100%); }
+.nv-section { background: var(--nv-ivory); }
+.nv-section-blush { background: var(--nv-sand); }
+.nv-intro-section, .nv-why-section { background-color: transparent; }
+.nv-cta-wrap { background: var(--nv-ivory); }
+
+.nv-page-hero, .bk-page-hero, .nv-menu-hero, .nv-detail-hero { background: linear-gradient(180deg, #3A1D50 0%, #2C143B 100%); border-bottom: 1px solid rgba(245, 199, 103, .45); }
+.bk-wizard-main-section, .ct-section, .ct-contact-details-section { background: var(--nv-sand); }
+.nv-skeleton { background: #E8DEC8; }
+
+.nv-hero-frame, .nv-intro-frame, .nv-card-media, .nv-detail-media, .nv-row-thumb,
+.nv-ws-card-media, .bk-service-option-img-wrap { background: #E8DEC8; }
+
+.nv-hero-arch > img { object-position: 66% 50%; }
+.nv-intro-media { background: none; }
+
+/* ---------- Cards ---------- */
+.nv-card { border-top-color: #2C143B; }
+.nv-card:hover, .nv-ws-card:hover { border-color: #F5C767; }
+.nv-card-cat { color: var(--nv-gold-deep); }
+.nv-stars { color: #F5C767; }
+
+.nv-card-all-media {
+  background: linear-gradient(160deg, #F7F3E8 0%, #F7F3E8 100%);
+  border: 1.5px solid #F5C767;
+  box-shadow: 0 14px 30px -20px rgba(44, 20, 59, .55);
+  transition: background .35s var(--nv-ease, ease), box-shadow .35s var(--nv-ease, ease), border-color .35s;
+}
+.nv-card-all-count { color: #2C143B; transition: color .3s; }
+.nv-card-all-label { color: #76550C; transition: color .3s; }
+.nv-card-all:hover .nv-card-all-media, .nv-card-all:focus-within .nv-card-all-media {
+  background: linear-gradient(160deg, #4B2A63 0%, #2C143B 100%);
+  border-color: #F5C767;
+  box-shadow: 0 18px 36px -18px rgba(44, 20, 59, .65);
+}
+.nv-card-all:hover .nv-card-all-count, .nv-card-all:focus-within .nv-card-all-count { color: #F5C767; }
+.nv-card-all:hover .nv-card-all-label, .nv-card-all:focus-within .nv-card-all-label { color: #E8DEC8; }
+.nv-card-all .nv-card-title a { color: #2C143B; transition: color .25s; }
+.nv-card-all:hover .nv-card-title a { color: #5A3375; }
+
+.gl-item { background: #2C143B; }
+.gl-cap { background: linear-gradient(to top, rgba(44, 20, 59, .88), transparent); }
+.nv-tab.is-active { background: #2C143B; border-color: #2C143B; color: #F5C767; }
+
+/* ---------- Testimonials ---------- */
+.tm-mark { color: #F5C767; }
+.tm-card { background: var(--nv-white); border-color: #E8DEC8; box-shadow: 0 14px 30px -22px rgba(44, 20, 59, .35); }
+.tm-card figcaption { border-top: 1px solid #E8DEC8; padding-top: 14px; }
+.tm-section figcaption b { color: #2C143B; }
+.tm-section figcaption small { color: rgba(44, 20, 59, .74); }
+.tm-avatar { background: #2C143B; color: #F5C767; }
+.tm-stars, .tm-rate button.on { color: #F5C767; }
+.tm-rate button { color: #C9BC9E; }
+.tm-section figcaption > span:not(.tm-avatar) { background: transparent; }
+.tm-error { color: #9B2C2C; }
+.tm-form, .tm-thanks { background: var(--nv-white); }
+.tm-thanks > span { background: #2C143B; color: #F5C767; }
+.tm-grid:has(> .tm-card:only-child) { grid-template-columns: minmax(0, 520px); justify-content: center; }
+
+/* ---------- Forms & booking ---------- */
+.nv-field input, .nv-field textarea, .nv-field select,
+.bk-input-with-icon input, .bk-input-with-icon textarea, .bk-input-with-icon select,
+.tm-form input, .tm-form textarea { background: #F7F3E8; color: #2C143B; border-color: #E8DEC8; }
+.nv-field input[readonly] { background: #E8DEC8; color: #2C143B; }
+.nv-field input:focus, .nv-field textarea:focus, .nv-field select:focus,
+.tm-form input:focus, .tm-form textarea:focus { border-color: #5A3375; box-shadow: 0 0 0 3px rgba(90, 51, 117, .18); }
+.bk-wizard-card-surface, .bk-service-option-card, .bk-confirmation-card, .ct-tile, .ct-form,
+.ct-contact-card, .ct-contact-form-card, .nv-quote, .nv-module, .nv-venue, .nv-ws-card, .nv-modal { background: var(--nv-white); border-color: #E8DEC8; }
+.ct-consult-callout-card { background: #E8DEC8; border-color: rgba(245, 199, 103, .5); }
+.bk-day-card-btn, .bk-slot-pill-btn { background: var(--nv-white); border-color: #E8DEC8; color: #2C143B; }
+.bk-day-card-btn.is-closed, .bk-slot-pill-btn.is-taken { background: transparent; color: #8B7B96; }
+.bk-day-card-btn.selected, .bk-slot-pill-btn.selected { background: #2C143B; border-color: #F5C767; color: #F5C767; }
+.bk-service-option-card.selected { border-color: #F5C767; box-shadow: 0 0 0 1px #F5C767; }
+.bk-service-option-card:hover { border-color: #5A3375; }
+.bk-radio-inner { background: #F5C767; }
+.bk-cat-tab-btn { color: #2C143B; border-color: #E8DEC8; }
+.bk-cat-tab-btn:hover { border-color: #5A3375; }
+.bk-cat-tab-btn.active { background: #2C143B; border-color: #F5C767; color: #F5C767; }
+.bk-progress-step-item.active .bk-step-circle { background: #2C143B; border-color: #2C143B; color: #F5C767; }
+.bk-progress-step-item.completed .bk-step-circle { background: #F5C767; border-color: #F5C767; color: #2C143B; }
+.bk-progress-step-item.completed::after { background: #F5C767; }
+.bk-aside { background: linear-gradient(170deg, #3A1D50 0%, #2C143B 100%); border: 1px solid rgba(245, 199, 103, .28); }
+.bk-aside-list dt, .bk-aside-list small, .bk-aside-total span, .bk-aside-note,
+.bk-aside .is-empty, .bk-aside-list .is-empty { color: #E8DEC8; }
+.bk-aside-list dd { color: #F7F3E8; }
+.bk-summary-total-footer { background: #2C143B; color: #E8DEC8; }
+.bk-summary-total-footer b { color: #F5C767; }
+.bk-confirmation-crest-wrap { background: #2C143B; color: #F5C767; }
+.bk-confirmed-details-card { border-top-color: #F5C767; }
+.nv-status { background: #E8DEC8; color: #2C143B; }
+.nv-format { color: #2C143B; border-color: rgba(245, 199, 103, .6); }
+.nv-modal-backdrop { background: rgba(34, 16, 48, .72); }
+.nv-modal-close:hover { background: #2C143B; color: #F5C767; }
+.ct-map { background: #E8DEC8; border-color: #E8DEC8; }
+
+/* ---------- Menu / treatments list ---------- */
+.nv-menu-nav button.is-active { color: #2C143B; box-shadow: inset 2px 0 0 #F5C767; }
+.nv-menu-group-head { border-bottom-color: #F5C767; }
+@media (max-width: 900px) {
+  .nv-menu-nav { background: var(--nv-sand); }
+  .nv-menu-nav button.has-bg.is-active { background: #2C143B; color: #F5C767; border-color: #2C143B; }
+}
+
+/* ---------- Workshops ---------- */
+.nv-ws-hero, .nv-ws-detail-hero {
+  background:
+    radial-gradient(620px 380px at 92% 0%, rgba(90, 51, 117, .6), transparent 70%),
+    linear-gradient(160deg, #3A1D50 0%, #2C143B 100%);
+  color: #E8DEC8;
+}
+.nv-ws-title { color: #F7F3E8; }
+.nv-ws-detail-hero .nv-page-lead, .nv-ws-facts-light, .nv-ws-detail-hero .nv-ws-fee s,
+.nv-ws-detail-hero .nv-ws-fee-tba, .nv-back-light, .nv-cta-text { color: #E8DEC8; }
+.nv-ws-detail-hero .nv-ws-fee b { color: #F5C767; }
+.nv-ws-date { background: #2C143B; color: #F5C767; border-bottom-color: #F5C767; }
+.nv-ws-detail-media { outline-color: #F5C767; background: #4B2A63; }
+.nv-ws-detail-hero .nv-format { color: #F5C767; border-color: rgba(245, 199, 103, .6); }
+.nv-ws-detail-hero .nv-status { background: rgba(232, 222, 200, .16); color: #F7F3E8; }
+
+/* ==========================================================================
+   CLOSING CTA & FOOTER
+   ========================================================================== */
+.nv-cta {
+  background:
+    radial-gradient(560px 340px at 100% 0%, rgba(90, 51, 117, .6), transparent 70%),
+    linear-gradient(135deg, #4B2A63 0%, #3A1D50 45%, #2C143B 100%);
+  border: 1px solid rgba(245, 199, 103, .55);
+}
+.nv-cta::before { background: radial-gradient(520px 320px at 0% 100%, rgba(245, 199, 103, .16), transparent 70%); }
+.nv-cta-copy p { color: #E8DEC8; }
+.nv-footer { background: linear-gradient(180deg, #2C143B 0%, #221030 100%); color: #E8DEC8; border-top: 2px solid #F5C767; }
+.nv-footer a:hover { color: #F5C767; }
+.nv-footer-brand p, .nv-footer-bottom { color: #E8DEC8; }
+.nv-footer-brand-text, .nv-footer-title { color: #F5C767; }
+.nv-footer-social a { border-color: rgba(245, 199, 103, .45); }
+.nv-footer-social a:hover { background: #F5C767; color: #2C143B; }
+.nv-footer-contact svg { color: #F5C767; }
+.nv-footer-bottom { border-top-color: rgba(245, 199, 103, .25); }
+.nv-footer-directions { border-color: rgba(245, 199, 103, .5); }
+.nv-footer-directions:hover { background: #F5C767; color: #2C143B !important; }
+
+.lbx, .lbx-overlay { background-color: rgba(34, 16, 48, .94); }
+
+/* ---------- Why-us (purple feature band) ---------- */
+.nv-why-section { background: linear-gradient(180deg, #2C143B 0%, #3A1D50 100%); }
+.nv-why-n { color: #F5C767; }
+.nv-why-head p, .nv-why-item p { color: #E8DEC8; }
+.nv-why-item { border-color: rgba(245, 199, 103, .3); }
+.nv-why-icon { color: #F5C767; border-color: rgba(245, 199, 103, .5); }
+.nv-why-item h3 { color: #F7F3E8; }
+
+/* ---------- Admin sign-in backdrop ---------- */
+body .al-page {
+  background:
+    radial-gradient(900px 520px at 12% -10%, rgba(90, 51, 117, .55) 0%, transparent 60%),
+    radial-gradient(800px 500px at 100% 110%, rgba(245, 199, 103, .22) 0%, transparent 55%),
+    linear-gradient(180deg, #3A1D50 0%, #2C143B 100%);
+}
+body .al-card { background: #F7F3E8; border-color: #E8DEC8; border-top: 3px solid #F5C767; }
+body .al-card h1, body .al-step.is-active { color: #2C143B; }
+body .al-step.is-active .al-step-num { background: #2C143B; border-color: #2C143B; box-shadow: 0 0 0 3px rgba(90, 51, 117, .15); }
+body .al-submit { background: linear-gradient(135deg, #F5C767 0%, #F5C767 60%, #F5C767 100%); color: #2C143B; }
+body .al-submit:hover:not(:disabled) { background: #F5C767; }
+button.nv-textlink, button.nv-link { background-color: transparent; }
+
+/* ---------- Cards on ivory bands: beige surface + champagne hairline ---------- */
+.nv-section:not(#services):not(.nv-section-blush) :is(.nv-card, .nv-ws-card, .nv-module, .nv-venue, .nv-quote) {
+  background: #E8DEC8; border-color: rgba(245, 199, 103, .9);
+}
+.nv-section:not(#services):not(.nv-section-blush) .nv-field input,
+.nv-section:not(#services):not(.nv-section-blush) .nv-field textarea { background: #F7F3E8; }
+
+/* Booking summary placeholder: lift contrast on purple */
+.bk-aside-list dd.is-empty { color: rgba(232, 222, 200, .72); }
+
+/* Beige is a surface colour: on light bands, secondary text uses muted purple */
+.nv-menu-nav button small { color: rgba(44, 20, 59, .66); }
+.nv-menu-nav button.is-active small { color: #76550C; }
+.bk-input-with-icon > svg { color: rgba(44, 20, 59, .55); }

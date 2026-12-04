@@ -7,6 +7,7 @@ import './redesign.css';
 import './workshops.css';
 import './home.css';
 import './studio.css';
+import './theme-purple.css';
 
 // Automatically route relative /api requests to external backend if VITE_BACKEND_URL or VITE_API_URL is configured
 const rawBase = import.meta.env.VITE_BACKEND_URL || import.meta.env.VITE_API_URL || '';

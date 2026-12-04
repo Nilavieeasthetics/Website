@@ -151,6 +151,7 @@ export default function WorkshopsAdmin({ onCountChange, categories = [], onCreat
   const [workshops, setWorkshops] = useState([]);
   const [regs, setRegs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState(null);
   const [notice, setNotice] = useState(null);
   const [editing, setEditing] = useState(null); // form object | null
   const [detail, setDetail] = useState(null);   // registration | null
@@ -196,15 +197,28 @@ export default function WorkshopsAdmin({ onCountChange, categories = [], onCreat
     if (res.ok && data.success) { flash('success', 'Copy created as a draft.'); loadWorkshops(); } else flash('error', data.message || 'Could not duplicate.');
   };
   const remove = async (w) => {
+    if (deletingId) return;
     if (!window.confirm(`Delete “${w.title}”? This cannot be undone.`)) return;
-    let res = await adminFetch(`/api/workshops/admin/${w.id}`, { method: 'DELETE' });
-    let data = await res.json().catch(() => ({}));
-    if (res.status === 409 && data.code === 'HAS_REGISTRATIONS') {
-      if (!window.confirm(`${data.message}\n\nDelete the workshop and all its registrations permanently?`)) return;
-      res = await adminFetch(`/api/workshops/admin/${w.id}?force=true`, { method: 'DELETE' });
-      data = await res.json().catch(() => ({}));
+    setDeletingId(w.id);
+    try {
+      let res = await adminFetch(`/api/workshops/admin/${w.id}`, { method: 'DELETE' });
+      let data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.code === 'HAS_REGISTRATIONS') {
+        if (!window.confirm(`${data.message}\n\nDelete the workshop and all its registrations permanently?`)) return;
+        res = await adminFetch(`/api/workshops/admin/${w.id}?force=true`, { method: 'DELETE' });
+        data = await res.json().catch(() => ({}));
+      }
+      if (res.ok && data.success) {
+        flash('success', 'Workshop deleted.');
+        await Promise.all([loadWorkshops(), loadRegs()]);
+      } else {
+        flash('error', data.message || 'Could not delete.');
+      }
+    } catch {
+      flash('error', 'Could not reach the studio server.');
+    } finally {
+      setDeletingId(null);
     }
-    if (res.ok && data.success) { flash('success', 'Workshop deleted.'); loadWorkshops(); loadRegs(); } else flash('error', data.message || 'Could not delete.');
   };
 
   const exportCsv = async () => {
@@ -278,7 +292,9 @@ export default function WorkshopsAdmin({ onCountChange, categories = [], onCreat
                           ? <button className="pro-btn-action" onClick={() => patchWorkshop(w, { status: 'registration_closed' }, 'Registration closed.')}><Lock size={13} /><span>Close</span></button>
                           : w.status !== 'completed' && <button className="pro-btn-action" onClick={() => patchWorkshop(w, { status: 'registration_open' }, 'Registration opened.')}><Unlock size={13} /><span>Open</span></button>}
                         <button className="pro-btn-action" onClick={() => duplicate(w)} title="Duplicate"><Copy size={13} /></button>
-                        <button className="pro-btn-action delete" onClick={() => remove(w)} title="Delete"><Trash2 size={13} /></button>
+                        <button className="pro-btn-action delete" disabled={Boolean(deletingId)} onClick={() => remove(w)} title="Delete">
+                          {deletingId === w.id ? <span className="pro-btn-spinner" /> : <Trash2 size={13} />}
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -342,6 +358,21 @@ export default function WorkshopsAdmin({ onCountChange, categories = [], onCreat
         />
       )}
       {detail && <RegistrationModal reg={detail} onClose={() => setDetail(null)} onChanged={(updated) => { setDetail(updated); loadRegs(); loadWorkshops(); }} onError={(m) => flash('error', m)} />}
+      {deletingId && (
+        <div className="pro-confirm-backdrop" role="status" aria-live="polite" aria-busy="true">
+          <div className="pro-confirm-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="pro-confirm-header">
+              <div className="pro-confirm-icon-wrap">
+                <span className="pro-btn-spinner" />
+              </div>
+              <div className="pro-confirm-body">
+                <h3>Deleting...</h3>
+                <p>Please wait while the workshop is permanently deleted.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -696,6 +696,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     message: '',
     onConfirm: null
   });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Topbar dropdown states
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -1209,7 +1210,9 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (deleteDialog.isOpen) setDeleteDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+        if (deleteDialog.isOpen) {
+          if (!isDeleting) setDeleteDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+        }
         else if (selectedRecord) closeRecordDetail();
         else if (selectedLead) setSelectedLead(null);
         else if (showNewLeadModal) setShowNewLeadModal(false);
@@ -1224,7 +1227,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [deleteDialog, selectedRecord, selectedLead, showNewLeadModal, showNewBookingModal, showNewCustomerModal, showNewServiceModal, showNewReviewModal, editingBooking, editingService, waModalBooking]);
+  }, [deleteDialog, isDeleting, selectedRecord, selectedLead, showNewLeadModal, showNewBookingModal, showNewCustomerModal, showNewServiceModal, showNewReviewModal, editingBooking, editingService, waModalBooking]);
 
   // Save Full Settings (Whole Page)
   const handleSaveSiteSettings = async (e) => {
@@ -1433,7 +1436,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         if (data.success) {
           if (selectedLead?.id === id) setSelectedLead(null);
           if (selectedRecord?.id === id) closeRecordDetail();
-          fetchData();
+          await fetchData();
         }
       } catch (err) {
         console.error(err);
@@ -1533,7 +1536,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         const data = await res.json();
         if (data.success) {
           if (selectedRecord?.id === id) closeRecordDetail();
-          fetchData();
+          await fetchData();
         }
       } catch (err) {
         console.error(err);
@@ -1620,7 +1623,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         if (data.success) {
           if (selectedRecord?.id === cust.id) closeRecordDetail();
           notify('Client profile deleted.');
-          fetchData();
+          await fetchData();
         } else {
           notify(data.message || 'That client could not be deleted.', 'error');
         }
@@ -1695,7 +1698,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         const data = await res.json();
         if (data.success) {
           if (selectedRecord?.id === id) closeRecordDetail();
-          fetchData();
+          await fetchData();
         }
       } catch (err) {
         console.error(err);
@@ -1750,15 +1753,15 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
             if (selectedCategoryView && (selectedCategoryView.toLowerCase() === catId.toLowerCase() || selectedCategoryView.toLowerCase() === catName.toLowerCase())) {
               setSelectedCategoryView(null);
             }
-            fetchData();
+            await fetchData();
             notify(data.message || `Category "${catName}" and treatments deleted permanently.`, 'success');
           } else {
-            fetchData();
+            await fetchData();
             notify(data.message || 'Could not delete category.', 'error');
           }
         } catch (err) {
           console.error(err);
-          fetchData();
+          await fetchData();
           notify('Could not reach the studio server.', 'error');
         }
       }
@@ -6463,21 +6466,29 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
 
       {/* PROFESSIONAL CUSTOM DELETE CONFIRMATION DIALOG */}
       {deleteDialog.isOpen && (
-        <div className="pro-confirm-backdrop" onClick={() => setDeleteDialog({ isOpen: false, title: '', message: '', onConfirm: null })}>
-          <div className="pro-confirm-dialog" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="pro-confirm-backdrop"
+          onClick={() => !isDeleting && setDeleteDialog({ isOpen: false, title: '', message: '', onConfirm: null })}
+        >
+          <div className="pro-confirm-dialog" onClick={(e) => e.stopPropagation()} aria-busy={isDeleting}>
             <div className="pro-confirm-header">
               <div className="pro-confirm-icon-wrap">
-                <AlertTriangle size={22} />
+                {isDeleting ? <span className="pro-btn-spinner" /> : <AlertTriangle size={22} />}
               </div>
               <div className="pro-confirm-body">
-                <h3>{deleteDialog.title || 'Confirm Deletion'}</h3>
-                <p>{deleteDialog.message || 'This action cannot be undone. Are you sure you want to permanently delete this item?'}</p>
+                <h3>{isDeleting ? 'Deleting...' : (deleteDialog.title || 'Confirm Deletion')}</h3>
+                <p>
+                  {isDeleting
+                    ? 'Please wait while the selected item is permanently deleted.'
+                    : (deleteDialog.message || 'This action cannot be undone. Are you sure you want to permanently delete this item?')}
+                </p>
               </div>
             </div>
             <div className="pro-confirm-footer">
               <button
                 type="button"
                 className="pro-btn pro-btn-secondary"
+                disabled={isDeleting}
                 onClick={() => setDeleteDialog({ isOpen: false, title: '', message: '', onConfirm: null })}
               >
                 Cancel
@@ -6485,12 +6496,26 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
               <button
                 type="button"
                 className="pro-confirm-btn-danger"
-                onClick={() => {
-                  if (deleteDialog.onConfirm) deleteDialog.onConfirm();
-                  setDeleteDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+                disabled={isDeleting}
+                onClick={async () => {
+                  if (isDeleting) return;
+                  setIsDeleting(true);
+                  try {
+                    if (deleteDialog.onConfirm) await deleteDialog.onConfirm();
+                  } finally {
+                    setIsDeleting(false);
+                    setDeleteDialog({ isOpen: false, title: '', message: '', onConfirm: null });
+                  }
                 }}
               >
-                Delete Permanently
+                {isDeleting ? (
+                  <>
+                    <span className="pro-btn-spinner" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  'Delete Permanently'
+                )}
               </button>
             </div>
           </div>

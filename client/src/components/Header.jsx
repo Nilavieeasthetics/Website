@@ -75,6 +75,7 @@ export default function Header({
   const logo = logoImageUrl || '/nilavi-gold-logo.png';
   const brandTitle = String(logoText || '').trim();
   const brandCss = resolveLogoStyle(logoStyle, { dark: false });
+  const drawerBrandCss = resolveLogoStyle(logoStyle, { dark: true });
   const isActive = (l) => l.match(currentPath, hash);
 
   const tel = (studio.phoneDisplay || STUDIO.phoneDisplay).replace(/\s/g, '');
@@ -145,7 +146,7 @@ export default function Header({
           <div className="nv-drawer-head">
             <span className="nv-brand">
               <img src={logo} alt={brandTitle || studio.name} className="nv-brand-logo" />
-              {brandTitle && <span className="nv-brand-text" style={brandCss}>{brandTitle}</span>}
+              {brandTitle && <span className="nv-brand-text" style={drawerBrandCss}>{brandTitle}</span>}
             </span>
             <button type="button" className="nv-menu-btn" onClick={() => setOpen(false)} aria-label="Close navigation menu">
               <X size={22} />
