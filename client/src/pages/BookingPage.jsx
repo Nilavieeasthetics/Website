@@ -150,7 +150,7 @@ export default function BookingPage({
     return days;
   }, []);
 
-  const fmtCurrency = (n) => `₹${(n || 0).toLocaleString('en-IN')}`;
+  const fmtCurrency = (n) => (Number(n) === 0 ? 'Free' : `₹${(n || 0).toLocaleString('en-IN')}`);
 
   // Unified dynamic category pills: strictly studio categories registered in settings/DB
   const categoryTabs = useMemo(() => {

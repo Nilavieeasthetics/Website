@@ -49,10 +49,12 @@ router.post('/', requireAdmin, async (req, res) => {
     const dur = cleanText(req.body?.dur, 40) || '45 min';
     const description = cleanText(req.body?.description, 2000);
     const svgSymbol = cleanText(req.body?.svgSymbol, 40) || 's-skin';
-    const price = Math.max(0, Math.round(Number(req.body?.price) || 0));
+    const rawPrice = req.body?.price;
+    const hasValidPrice = rawPrice !== '' && rawPrice !== undefined && rawPrice !== null && Number.isFinite(Number(rawPrice)) && Number(rawPrice) >= 0;
+    const price = Math.max(0, Math.round(Number(rawPrice) || 0));
     let image = typeof req.body?.image === 'string' ? req.body.image.trim() : '';
 
-    if (!name || price <= 0) {
+    if (!name || !hasValidPrice) {
       return res.status(400).json({ success: false, message: 'Name and a valid price are required.' });
     }
     if (image.startsWith('data:') && !image.startsWith('data:image/')) {

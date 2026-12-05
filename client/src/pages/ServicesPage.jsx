@@ -234,7 +234,7 @@ function ServiceRow({ service, onNavigate }) {
         {service.description && <small>{service.description}</small>}
       </span>
       <span className="nv-row-dur">{service.dur && <><Clock size={14} /> {service.dur}</>}</span>
-      <span className="nv-row-price">{service.price > 0 ? formatPrice(service.price) : ''}</span>
+      <span className="nv-row-price">{Number.isFinite(Number(service.price)) && service.price >= 0 ? formatPrice(service.price) : ''}</span>
       <ArrowRight size={18} className="nv-row-arrow" aria-hidden="true" />
     </a>
   );
@@ -307,7 +307,7 @@ function ServiceDetail({ service, related, loading, onNavigate, whatsappNumber }
             <h1 className="nv-page-title">{service.name}</h1>
             {service.description && <p className="nv-page-lead">{service.description}</p>}
             <dl className="nv-facts">
-              {service.price > 0 && (<div><dt>From</dt><dd>{formatPrice(service.price)}</dd></div>)}
+              {service.price === 0 ? (<div><dt>Price</dt><dd>Free</dd></div>) : service.price > 0 && (<div><dt>From</dt><dd>{formatPrice(service.price)}</dd></div>)}
               {service.dur && (<div><dt>Duration</dt><dd><Clock size={14} /> {service.dur}</dd></div>)}
             </dl>
             <div className="nv-hero-actions">

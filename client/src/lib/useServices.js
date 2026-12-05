@@ -3,7 +3,7 @@ import { readCachedServices, fetchServices } from './siteCache';
 
 const norm = (v) => String(v || '').toLowerCase().trim();
 
-export const formatPrice = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
+export const formatPrice = (n) => (Number(n) === 0 ? 'Free' : `₹${Number(n || 0).toLocaleString('en-IN')}`);
 
 // Loads active services from the shared siteCache (/api/services) and attaches
 // the category name and best available image. Nothing is invented: fields the

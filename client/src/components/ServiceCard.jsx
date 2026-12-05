@@ -36,7 +36,7 @@ export default function ServiceCard({ service, onNavigate, delay = 0, cta = 'Exp
         {service.description && <p className="nv-card-desc">{service.description}</p>}
         <div className="nv-card-foot">
           <span className="nv-card-meta">
-            {service.price > 0 && <b>{formatPrice(service.price)}</b>}
+            {Number.isFinite(Number(service.price)) && service.price >= 0 && <b>{formatPrice(service.price)}</b>}
             {service.dur && <span><Clock size={13} /> {service.dur}</span>}
           </span>
           <a href={href} onClick={open} className="nv-link">
