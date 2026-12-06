@@ -54,6 +54,7 @@ const allowedOrigins = new Set(
     'https://www.nilaviee.liftabit.in',
     process.env.SITE_URL,
     process.env.VITE_SITE_URL,
+    ...(process.env.FRONTEND_URL || '').split(','),
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
     process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
     process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
