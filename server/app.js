@@ -64,7 +64,10 @@ const allowedOrigins = new Set(
       : [])
   ]
     .map((u) => {
-      try { return u ? new URL(u.trim()).origin : ''; } catch { return ''; }
+      const cleaned = String(u || '').trim().replace(/^['"]|['"]$/g, '');
+      if (!cleaned) return '';
+      const withProto = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+      try { return new URL(withProto).origin; } catch { return ''; }
     })
     .filter(Boolean)
 );
@@ -112,7 +115,11 @@ app.use((req, res, next) => {
 const PUBLIC_CACHEABLE = /^\/api\/(settings|services|reviews|workshops)\/?$/;
 app.use((req, res, next) => {
   if (req.method === 'GET' && PUBLIC_CACHEABLE.test(req.path) && !req.headers.authorization && !req.query.all) {
-    // Browsers always revalidate (so a visitor never sees stale content after an admin edit);\n    // only the CDN keeps a copy for a few seconds.\n    res.set('Cache-Control', 'public, max-age=0, must-revalidate');\n    res.set('Vercel-CDN-Cache-Control', 'max-age=10, stale-while-revalidate=60');
+    // Browsers always revalidate (so a visitor never sees stale content after an admin edit);
+    // only the CDN keeps a copy for a few seconds, keyed per Origin so CORS headers stay accurate.
+    res.vary('Origin');
+    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.set('Vercel-CDN-Cache-Control', 'max-age=10, stale-while-revalidate=60');
   }
   next();
 });
