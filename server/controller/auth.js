@@ -8,6 +8,7 @@ import {
   cookieOptions,
   createSessionToken,
   getConfiguredAdminEmails,
+  getOfficialAdminEmail,
   readBearerToken
 } from '../middleware/auth.js';
 
@@ -16,9 +17,6 @@ const OTP_TTL_MS = 10 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 10 * 60 * 1000;
 const OTP_COOLDOWN_MS = 30 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
-const OFFICIAL_ADMIN_EMAIL = (process.env.OFFICIAL_ADMIN_EMAIL || 'nilavieeastheticisandbeautystu@gmail.com')
-  .toLowerCase()
-  .trim();
 
 function hashSecretValue(scope, value) {
   return crypto
@@ -48,10 +46,18 @@ export const Login = async (req, res) => {
     let email = String(req.body?.email || '').toLowerCase().trim();
     let firebaseUid = null;
     let displayName = '';
+    let decodedFirebase = null;
 
     if (tokenToVerify) {
       try {
         const decoded = await verifyFirebaseIdToken(tokenToVerify);
+        decodedFirebase = decoded;
+        if (decoded.email_verified === false) {
+          return res.status(403).json({
+            success: false,
+            message: 'Please verify your email address before signing in.'
+          });
+        }
         email = String(decoded.email || email).toLowerCase().trim();
         firebaseUid = decoded.uid;
         displayName = decoded.name || '';
@@ -90,7 +96,7 @@ export const Login = async (req, res) => {
           ...(firebaseUid ? [{ firebaseUid }] : []),
           { email }
         ]
-      }).select('+password +loginAttempts +lockUntil');
+      }).select('+password +passwordUpdatedAt +firebasePasswordSynced +loginAttempts +lockUntil');
 
       if (!user && isConfiguredAdmin) {
         user = new UserModel({
@@ -147,6 +153,23 @@ export const Login = async (req, res) => {
       });
     }
 
+    if (tokenToVerify && decodedFirebase) {
+      const signInProvider = decodedFirebase.firebase?.sign_in_provider || '';
+      if (user.password && signInProvider === 'password') {
+        const isOutOfSync = user.firebasePasswordSynced !== true;
+        const issuedBeforeReset =
+          Boolean(user.passwordUpdatedAt) &&
+          Boolean(decodedFirebase.auth_time) &&
+          decodedFirebase.auth_time * 1000 < new Date(user.passwordUpdatedAt).getTime() - 5000;
+        if (isOutOfSync || issuedBeforeReset) {
+          return res.status(401).json({
+            success: false,
+            message: 'Invalid email or password.'
+          });
+        }
+      }
+    }
+
     if (!tokenToVerify) {
       const password = String(req.body?.password || '');
       if (!password) {
@@ -155,6 +178,7 @@ export const Login = async (req, res) => {
       if (!user.password) {
         return res.status(401).json({
           success: false,
+          allowFirebaseFallback: isConfiguredAdmin || ALLOWED_ADMIN_ROLES.includes(user.role),
           message: 'Invalid email or password.'
         });
       }
@@ -185,9 +209,10 @@ export const Login = async (req, res) => {
 
     const sessionToken = createSessionToken(user) || tokenToVerify;
     if (!sessionToken) {
+      console.error('[Login] JWT signing secret is missing.');
       return res.status(503).json({
         success: false,
-        message: 'Session signing is not configured on the server. Set JWT_SECRETE.'
+        message: 'Sign-in service is temporarily unavailable. Please try again later.'
       });
     }
     res.cookie(COOKIE_NAME, sessionToken, cookieOptions());
@@ -212,8 +237,15 @@ export const Login = async (req, res) => {
  */
 export const sendResetOtp = async (req, res) => {
   try {
-    // Locked server-side to the official studio admin email so callers cannot target another address
-    const email = OFFICIAL_ADMIN_EMAIL;
+    // Locked server-side to the single admin email configured in .env
+    const email = getOfficialAdminEmail();
+    if (!email) {
+      console.error('[Send Reset OTP] ADMIN_EMAIL is not configured in server environment.');
+      return res.status(503).json({
+        success: false,
+        message: 'Password recovery is temporarily unavailable. Please contact studio support.'
+      });
+    }
 
     let user = await UserModel.findOne({ email }).select('+otpLastSentAt');
     if (!user) {
@@ -252,16 +284,20 @@ export const sendResetOtp = async (req, res) => {
     return res.status(200).json({
       success: true,
       email,
-      message: `A 6-digit OTP has been sent to ${email}. Check your inbox (and spam folder).`
+      message: `A 6-digit verification code has been sent to ${email}. Please check your inbox and spam folder.`
     });
   } catch (error) {
     if (error.code === 'MAIL_NOT_CONFIGURED') {
-      return res.status(503).json({ success: false, message: error.message });
+      console.error('[Send Reset OTP Config Error]', error.message);
+      return res.status(503).json({
+        success: false,
+        message: 'Email delivery is temporarily unavailable. Please try again later.'
+      });
     }
     console.error('[Send Reset OTP Error]', error);
     return res.status(500).json({
       success: false,
-      message: 'Could not send OTP email right now. Please verify SMTP settings and try again.'
+      message: 'Unable to send verification code right now. Please try again shortly.'
     });
   }
 };
@@ -271,7 +307,14 @@ export const sendResetOtp = async (req, res) => {
  */
 export const verifyResetOtp = async (req, res) => {
   try {
-    const email = OFFICIAL_ADMIN_EMAIL;
+    const email = getOfficialAdminEmail();
+    if (!email) {
+      console.error('[Verify Reset OTP] ADMIN_EMAIL is not configured in server environment.');
+      return res.status(503).json({
+        success: false,
+        message: 'Password recovery is temporarily unavailable. Please contact studio support.'
+      });
+    }
     const otp = String(req.body?.otp || '').replace(/\s+/g, '');
 
     if (!/^\d{6}$/.test(otp)) {
@@ -334,7 +377,14 @@ export const verifyResetOtp = async (req, res) => {
  */
 export const resetPasswordWithOtp = async (req, res) => {
   try {
-    const email = OFFICIAL_ADMIN_EMAIL;
+    const email = getOfficialAdminEmail();
+    if (!email) {
+      console.error('[Reset Password OTP] ADMIN_EMAIL is not configured in server environment.');
+      return res.status(503).json({
+        success: false,
+        message: 'Password recovery is temporarily unavailable. Please contact studio support.'
+      });
+    }
     const resetToken = String(req.body?.resetToken || '').trim();
     const newPassword = String(req.body?.newPassword || '');
 
@@ -359,7 +409,12 @@ export const resetPasswordWithOtp = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid verification session. Please verify OTP again.' });
     }
 
+    // Sync password to Firebase Authentication if Admin service account credentials are configured
+    const fbSync = await updateFirebaseUserPassword(email, newPassword).catch(() => ({ updated: false }));
+
     user.password = await bcrypt.hash(newPassword, 10);
+    user.passwordUpdatedAt = new Date();
+    user.firebasePasswordSynced = Boolean(fbSync?.updated);
     user.resetTokenHash = undefined;
     user.resetTokenExpiresAt = undefined;
     user.otpHash = undefined;
@@ -370,14 +425,12 @@ export const resetPasswordWithOtp = async (req, res) => {
     user.lastLogin = new Date();
     await user.save();
 
-    // Sync password to Firebase Authentication if Admin service account credentials are configured
-    const fbSync = await updateFirebaseUserPassword(email, newPassword).catch(() => ({ updated: false }));
-
     const sessionToken = createSessionToken(user);
     if (!sessionToken) {
+      console.error('[Reset Password OTP] JWT signing secret is missing.');
       return res.status(503).json({
         success: false,
-        message: 'Password updated, but session signing (JWT_SECRETE) is not configured on the server.'
+        message: 'Password updated, but sign-in session could not be initialized. Please sign in again.'
       });
     }
     res.cookie(COOKIE_NAME, sessionToken, cookieOptions());

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Eye, EyeOff, AlertCircle, CheckCircle2, Mail, ShieldCheck, KeyRound } from 'lucide-react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, sendEmailVerification, signOut } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../config/firebase';
 import {
   loginWithFirebase,
@@ -10,8 +10,6 @@ import {
   resetPasswordWithOtp
 } from '../lib/api';
 import './login.css';
-
-const OFFICIAL_ADMIN_EMAIL = 'nilavieeastheticisandbeautystu@gmail.com';
 
 const FORGOT_STEPS = [
   { id: 'forgot-email', num: 1, label: 'Send OTP' },
@@ -25,6 +23,7 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite, logoImageUrl 
   const [password, setPassword] = useState('');
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [resetToken, setResetToken] = useState('');
+  const [otpSentTo, setOtpSentTo] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -113,33 +112,53 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite, logoImageUrl 
     const cleanEmail = email.trim();
 
     try {
-      if (isFirebaseConfigured && auth) {
-        try {
-          const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
-          const user = await loginWithFirebase(credential.user);
-          onLoginSuccess(user);
-          return;
-        } catch (fbErr) {
-          const canFallback =
-            fbErr.code === 'auth/invalid-credential' ||
-            fbErr.code === 'auth/wrong-password' ||
-            fbErr.code === 'auth/user-not-found';
-          if (!canFallback) {
-            if (fbErr.code === 'auth/too-many-requests') {
-              throw new Error('Too many failed sign-in attempts. Please wait a few minutes and try again.');
-            }
-            if (fbErr.code === 'auth/user-disabled') {
-              throw new Error('This administrator account has been disabled.');
-            }
-            throw fbErr;
-          }
-          const user = await loginWithPassword(cleanEmail, password);
-          onLoginSuccess(user);
-          return;
-        }
-      } else {
+      try {
         const user = await loginWithPassword(cleanEmail, password);
         onLoginSuccess(user);
+        return;
+      } catch (pwdErr) {
+        if (!pwdErr?.allowFirebaseFallback || !isFirebaseConfigured || !auth) {
+          throw pwdErr;
+        }
+      }
+
+      try {
+        const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        await credential.user.reload().catch(() => {});
+        const activeUser = auth.currentUser || credential.user;
+        if (!activeUser.emailVerified) {
+          let sentMsg = 'Please verify your email address before signing in. Check your inbox (and spam folder) for a verification link.';
+          try {
+            await sendEmailVerification(activeUser);
+            sentMsg = `Your email address requires verification before signing in. A verification link has been sent to ${cleanEmail} — please check your inbox and spam folder.`;
+          } catch (verifySendErr) {
+            if (verifySendErr?.code === 'auth/too-many-requests') {
+              sentMsg = `A verification link was already sent to ${cleanEmail}. Please check your inbox and spam folder, verify your email, and sign in again.`;
+            }
+          } finally {
+            await signOut(auth).catch(() => {});
+          }
+          setNotice(sentMsg);
+          return;
+        }
+        const user = await loginWithFirebase(activeUser);
+        onLoginSuccess(user);
+        return;
+      } catch (fbErr) {
+        if (fbErr.code === 'auth/too-many-requests') {
+          throw new Error('Too many failed sign-in attempts. Please wait a few minutes and try again.');
+        }
+        if (fbErr.code === 'auth/user-disabled') {
+          throw new Error('This administrator account has been disabled.');
+        }
+        if (
+          fbErr.code === 'auth/invalid-credential' ||
+          fbErr.code === 'auth/wrong-password' ||
+          fbErr.code === 'auth/user-not-found'
+        ) {
+          throw new Error('Invalid email or password.');
+        }
+        throw fbErr;
       }
     } catch (err) {
       setError(err.message || 'Invalid email or password.');
@@ -156,8 +175,9 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite, logoImageUrl 
     setNotice('');
     setLoading(true);
     try {
-      const res = await sendPasswordResetOtp(OFFICIAL_ADMIN_EMAIL);
-      setNotice(res.message || `A 6-digit verification code has been sent to ${OFFICIAL_ADMIN_EMAIL}.`);
+      const res = await sendPasswordResetOtp();
+      if (res.email) setOtpSentTo(res.email);
+      setNotice(res.message || 'A 6-digit verification code has been sent to the registered studio email.');
       setOtpDigits(['', '', '', '', '', '']);
       setResetToken('');
       setResendCooldown(30);
@@ -290,7 +310,7 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite, logoImageUrl 
                 name="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder={OFFICIAL_ADMIN_EMAIL}
+                placeholder="Enter administrator email"
                 autoComplete="email"
                 autoCapitalize="none"
                 spellCheck="false"
@@ -345,10 +365,10 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite, logoImageUrl 
                   <Mail size={17} />
                 </span>
                 <div className="al-locked-meta">
-                  <div className="al-locked-addr">{OFFICIAL_ADMIN_EMAIL}</div>
+                  <div className="al-locked-addr">{otpSentTo || 'Official Studio Administrator'}</div>
                   <div className="al-locked-note">
                     <ShieldCheck size={13} aria-hidden="true" />
-                    <span>Verified studio inbox only</span>
+                    <span>Protected administrator inbox</span>
                   </div>
                 </div>
               </div>
@@ -427,7 +447,7 @@ export default function AdminLogin({ onLoginSuccess, onBackToSite, logoImageUrl 
           <form onSubmit={handleSaveNewPassword} noValidate>
             <div className="al-verified-pill">
               <KeyRound size={14} aria-hidden="true" />
-              <span>OTP verified for {OFFICIAL_ADMIN_EMAIL}</span>
+              <span>{otpSentTo ? `Identity verified for ${otpSentTo}` : 'Identity verified'}</span>
             </div>
 
             <label className="al-field">

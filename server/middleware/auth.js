@@ -21,12 +21,19 @@ export const cookieOptions = () => ({
 
 export const jwtSecret = () => process.env.JWT_SECRETE || process.env.JWT_SECRET || '';
 
-export const getConfiguredAdminEmails = () =>
-  (process.env.ADMIN_EMAIL || 'nilavieeastheticisandbeautystu@gmail.com,nilavee@gmail.com,liftabit.co@gmail.com')
+export const getConfiguredAdminEmails = () => {
+  const raw = process.env.ADMIN_EMAIL || process.env.OFFICIAL_ADMIN_EMAIL || '';
+  return raw
     .toLowerCase()
     .split(',')
     .map((e) => e.trim())
     .filter(Boolean);
+};
+
+export const getOfficialAdminEmail = () => {
+  const raw = process.env.ADMIN_EMAIL || process.env.OFFICIAL_ADMIN_EMAIL || '';
+  return raw.toLowerCase().split(',').map((e) => e.trim()).filter(Boolean)[0] || '';
+};
 
 // Rate limiter to slow down brute-force sign-in attempts
 export const LoginLimiter = rateLimiter({
@@ -105,9 +112,18 @@ async function authenticateUser(req) {
 
   let email = '';
   let firebaseUid = '';
+  let decodedFirebaseToken = null;
 
   try {
     const decodedFirebase = await verifyFirebaseIdToken(token);
+    decodedFirebaseToken = decodedFirebase;
+    if (decodedFirebase.email_verified === false) {
+      return {
+        ok: false,
+        status: 403,
+        message: 'Access denied: Please verify your email address before signing in.'
+      };
+    }
     email = (decodedFirebase.email || '').toLowerCase().trim();
     firebaseUid = decodedFirebase.uid;
     req.firebaseUser = decodedFirebase;
@@ -161,7 +177,7 @@ async function authenticateUser(req) {
         ...(firebaseUid ? [{ firebaseUid }] : []),
         ...(email ? [{ email }] : [])
       ]
-    });
+    }).select('+password +passwordUpdatedAt +firebasePasswordSynced');
 
     if (!user && isConfiguredAdmin) {
       user = new UserModel({
@@ -212,6 +228,21 @@ async function authenticateUser(req) {
     };
   }
 
+  if (decodedFirebaseToken?.firebase?.sign_in_provider === 'password' && user.password) {
+    const isOutOfSync = user.firebasePasswordSynced !== true;
+    const issuedBeforeReset =
+      Boolean(user.passwordUpdatedAt) &&
+      Boolean(decodedFirebaseToken.auth_time) &&
+      decodedFirebaseToken.auth_time * 1000 < new Date(user.passwordUpdatedAt).getTime() - 5000;
+    if (isOutOfSync || issuedBeforeReset) {
+      return {
+        ok: false,
+        status: 401,
+        message: 'Your session has expired. Please sign in again.'
+      };
+    }
+  }
+
   if (!user.firebaseUid && firebaseUid) {
     user.firebaseUid = firebaseUid;
     user.save().catch(() => {});
@@ -259,5 +290,7 @@ export default {
   LoginLimiter,
   readBearerToken,
   createSessionToken,
-  findSession
+  findSession,
+  getConfiguredAdminEmails,
+  getOfficialAdminEmail
 };

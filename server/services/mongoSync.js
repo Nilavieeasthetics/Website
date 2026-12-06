@@ -3,19 +3,20 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import Settings from '../models/settings.js';
 import UserModel from '../models/user.js';
+import { getOfficialAdminEmail } from '../middleware/auth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_FILE = path.join(__dirname, '..', 'data', 'nilavi_db.json');
 
-export const OFFICIAL_ADMIN_EMAIL = 'nilavieeastheticisandbeautystu@gmail.com';
-
 /**
  * Initializes and syncs initial data from nilavi_db.json and ensures the
- * official studio administrator email exists in MongoDB.
+ * official studio administrator email from .env exists in MongoDB.
  */
 export async function seedMongoFromLocalData() {
   try {
+    const officialEmail = getOfficialAdminEmail();
+
     if (fs.existsSync(DB_FILE)) {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
       const data = JSON.parse(raw);
@@ -28,32 +29,34 @@ export async function seedMongoFromLocalData() {
       }
     }
 
-    // Ensure official admin user exists in MongoDB
-    await UserModel.updateOne(
-      { email: OFFICIAL_ADMIN_EMAIL },
-      {
-        $setOnInsert: {
-          email: OFFICIAL_ADMIN_EMAIL,
-          name: 'Nilaviee Official Admin',
-          role: 'SUPER_ADMIN',
-          isVerified: true,
-          isActive: true
-        }
-      },
-      { upsert: true }
-    );
+    // Ensure official admin user from .env exists in MongoDB
+    if (officialEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail)) {
+      await UserModel.updateOne(
+        { email: officialEmail },
+        {
+          $setOnInsert: {
+            email: officialEmail,
+            name: 'Nilaviee Official Admin',
+            role: 'SUPER_ADMIN',
+            isVerified: true,
+            isActive: true
+          }
+        },
+        { upsert: true }
+      );
 
-    // Ensure websiteDetails.email is populated with official studio email when blank
-    await Settings.updateOne(
-      {
-        $or: [
-          { 'websiteDetails.email': { $exists: false } },
-          { 'websiteDetails.email': '' },
-          { 'websiteDetails.email': null }
-        ]
-      },
-      { $set: { 'websiteDetails.email': OFFICIAL_ADMIN_EMAIL } }
-    );
+      // Ensure websiteDetails.email is populated with official studio email when blank
+      await Settings.updateOne(
+        {
+          $or: [
+            { 'websiteDetails.email': { $exists: false } },
+            { 'websiteDetails.email': '' },
+            { 'websiteDetails.email': null }
+          ]
+        },
+        { $set: { 'websiteDetails.email': officialEmail } }
+      );
+    }
 
     console.log('🚀 All studio and CRM data is fully synchronized and powered by MongoDB.');
   } catch (err) {

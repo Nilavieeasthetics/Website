@@ -93,7 +93,7 @@ export async function loginWithFirebase(firebaseUser) {
     clearAdminToken();
     await signOut(auth).catch(() => {});
     if (res.status === 403) {
-      throw new Error('Access Denied: This account is not registered with administrator privileges.');
+      throw new Error(data.message || 'Access Denied: This account is not registered with administrator privileges.');
     }
     throw new Error(data.message || 'Sign-in verification failed. Please try again.');
   }
@@ -117,7 +117,9 @@ export async function loginWithPassword(email, password) {
   let data = {};
   try { data = await res.json(); } catch { /* non-JSON error page */ }
   if (!res.ok || !data.success || !data.user || !data.token) {
-    throw new Error(data.message || 'Invalid email or password.');
+    const err = new Error(data.message || 'Invalid email or password.');
+    err.allowFirebaseFallback = Boolean(data.allowFirebaseFallback);
+    throw err;
   }
   setAdminToken(data.token);
   return data.user;

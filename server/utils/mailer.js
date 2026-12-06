@@ -1,13 +1,11 @@
 import nodemailer from 'nodemailer';
 
-const DEFAULT_ADMIN_EMAIL = 'nilavieeastheticisandbeautystu@gmail.com';
-
 /**
  * Sends a 6-digit password reset OTP email to the admin inbox.
  * Uses SMTP (Gmail App Password by default) or Resend API when configured.
  */
 export async function sendAdminOtpEmail({ to, otp }) {
-  const fromEmail = (process.env.SMTP_USER || process.env.MAIL_FROM || DEFAULT_ADMIN_EMAIL).trim();
+  const fromEmail = (process.env.SMTP_USER || process.env.MAIL_FROM || '').trim();
   const subject = 'Nilaviee Studio Admin — Password Reset OTP';
   const text = [
     'Nilaviee Aesthetics & Beauty Studio — Admin Portal',
@@ -59,9 +57,9 @@ export async function sendAdminOtpEmail({ to, otp }) {
   }
 
   const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '';
-  if (!smtpPass) {
+  if (!fromEmail || !smtpPass) {
     const err = new Error(
-      `Email OTP sender is not configured on the server. Add SMTP_USER (${fromEmail}) and SMTP_PASS (Gmail App Password) to your server environment variables.`
+      'Email OTP sender is not configured on the server. Add SMTP_USER and SMTP_PASS (Gmail App Password) to your server environment variables.'
     );
     err.code = 'MAIL_NOT_CONFIGURED';
     throw err;

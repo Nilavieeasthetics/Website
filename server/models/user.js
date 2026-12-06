@@ -27,6 +27,15 @@ const userSchema = new mongoose.Schema(
       required: false,
       select: false
     },
+    passwordUpdatedAt: {
+      type: Date,
+      select: false
+    },
+    firebasePasswordSynced: {
+      type: Boolean,
+      default: false,
+      select: false
+    },
     isVerified: {
       type: Boolean,
       default: true
