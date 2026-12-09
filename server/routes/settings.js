@@ -222,42 +222,46 @@ const handleSaveSettings = async (req, res) => {
       }
     }
 
-    // 1. Brand Logo
-    if (updates.logoImageUrl && typeof updates.logoImageUrl === 'string' && updates.logoImageUrl.startsWith('data:image/')) {
-      updates.logoImageUrl = await uploadToCloudinary(updates.logoImageUrl, 'nilavi/brand');
-    }
+    // 1 & 2. Brand Logo & Hero Image (upload concurrently if base64)
+    const [uploadedLogo, uploadedHero] = await Promise.all([
+      updates.logoImageUrl && typeof updates.logoImageUrl === 'string' && updates.logoImageUrl.startsWith('data:image/')
+        ? uploadToCloudinary(updates.logoImageUrl, 'nilavi/brand')
+        : Promise.resolve(updates.logoImageUrl),
+      updates.heroImageUrl && typeof updates.heroImageUrl === 'string' && updates.heroImageUrl.startsWith('data:image/')
+        ? uploadToCloudinary(updates.heroImageUrl, 'nilavi/hero')
+        : Promise.resolve(updates.heroImageUrl)
+    ]);
+    if (updates.logoImageUrl !== undefined) updates.logoImageUrl = uploadedLogo;
+    if (updates.heroImageUrl !== undefined) updates.heroImageUrl = uploadedHero;
 
-    // 2. Hero Image
-    if (updates.heroImageUrl && typeof updates.heroImageUrl === 'string' && updates.heroImageUrl.startsWith('data:image/')) {
-      updates.heroImageUrl = await uploadToCloudinary(updates.heroImageUrl, 'nilavi/hero');
-    }
-
-    // 3. Dynamic Categories (upload images if base64 & cascade delete removed categories)
+    // 3. Dynamic Categories (upload images concurrently if base64 & cascade delete removed categories)
     if (Array.isArray(updates.serviceCategories)) {
-      const prevSettings = await Settings.findOne().lean();
+      const prevSettings = await Settings.findOne().select('serviceCategories').lean();
       if (prevSettings && Array.isArray(prevSettings.serviceCategories)) {
         const newCatKeys = new Set(updates.serviceCategories.map(c => (c.id || '').toLowerCase().trim()));
         const removedCats = prevSettings.serviceCategories.filter(c => c.id && !newCatKeys.has(c.id.toLowerCase().trim()));
 
-        for (const rem of removedCats) {
-          const remId = rem.id;
-          const remName = rem.name;
-          await Service.deleteMany({
-            $or: [
-              { category: remId },
-              { category: remName },
-              { category: { $regex: new RegExp(`^${escapeRegex(remId)}$`, 'i') } },
-              { category: { $regex: new RegExp(`^${escapeRegex(remName)}$`, 'i') } }
-            ]
-          });
+        if (removedCats.length > 0) {
+          await Promise.all(removedCats.map((rem) => {
+            const remId = rem.id;
+            const remName = rem.name;
+            return Service.deleteMany({
+              $or: [
+                { category: remId },
+                { category: remName },
+                { category: { $regex: new RegExp(`^${escapeRegex(remId)}$`, 'i') } },
+                { category: { $regex: new RegExp(`^${escapeRegex(remName)}$`, 'i') } }
+              ]
+            });
+          }));
         }
       }
 
-      for (const cat of updates.serviceCategories) {
+      await Promise.all(updates.serviceCategories.map(async (cat) => {
         if (cat.image && typeof cat.image === 'string' && cat.image.startsWith('data:image/')) {
           cat.image = await uploadToCloudinary(cat.image, 'nilavi/categories');
         }
-      }
+      }));
       // Also sync servicesImages map for backwards compatibility
       if (!updates.servicesImages || typeof updates.servicesImages !== 'object') updates.servicesImages = {};
       for (const cat of updates.serviceCategories) {
@@ -267,31 +271,30 @@ const handleSaveSettings = async (req, res) => {
       }
     }
 
-    // Clean and upload servicesImages to Cloudinary if base64
+    // Clean and upload servicesImages to Cloudinary concurrently if base64
     if (updates.servicesImages && typeof updates.servicesImages === 'object') {
       const cleanImgMap = {};
       const entries = updates.servicesImages instanceof Map
         ? Array.from(updates.servicesImages.entries())
         : Object.entries(updates.servicesImages);
-      for (const [k, v] of entries) {
-        if (k && !k.startsWith('$')) {
-          if (typeof v === 'string' && v.startsWith('data:image/')) {
-            cleanImgMap[k] = await uploadToCloudinary(v, 'nilavi/categories');
-          } else {
-            cleanImgMap[k] = v;
-          }
+      await Promise.all(entries.map(async ([k, v]) => {
+        if (!k || k.startsWith('$')) return;
+        if (typeof v === 'string' && v.startsWith('data:image/')) {
+          cleanImgMap[k] = await uploadToCloudinary(v, 'nilavi/categories');
+        } else {
+          cleanImgMap[k] = v;
         }
-      }
+      }));
       updates.servicesImages = cleanImgMap;
     }
 
-    // 4. Gallery Images (upload images if base64)
+    // 4. Gallery Images (upload images concurrently if base64)
     if (Array.isArray(updates.galleryImages)) {
-      for (const item of updates.galleryImages) {
+      await Promise.all(updates.galleryImages.map(async (item) => {
         if (item.image && typeof item.image === 'string' && item.image.startsWith('data:image/')) {
           item.image = await uploadToCloudinary(item.image, 'nilavi/gallery');
         }
-      }
+      }));
     }
 
     // Save directly to MongoDB

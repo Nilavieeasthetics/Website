@@ -22,6 +22,7 @@ export default function ServiceCard({ service, onNavigate, delay = 0, cta = 'Exp
             srcSet={srcSet(service.imageUrl, [400, 640, 960])}
             sizes="(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw"
             alt=""
+            loading="lazy"
             decoding="async"
           />
         ) : (

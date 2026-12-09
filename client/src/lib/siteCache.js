@@ -41,49 +41,41 @@ export function preloadImage(url) {
   img.src = url;
 }
 
-export function preloadAllImages({ settings, services, workshops } = {}) {
-  preloadImage('/nilavi-gold-logo.png');
-  preloadImage('/nilavi-gold-brand.png');
+export function updateSiteCache(section, value) {
+  const key = KEYS[section];
+  if (!key || value === undefined) return;
+  writeStorage(key, value);
+}
 
-  if (settings) {
-    if (settings.heroImageUrl) preloadImage(optimizeImage(settings.heroImageUrl, 900));
-    if (settings.logoImageUrl) preloadImage(settings.logoImageUrl);
-    if (Array.isArray(settings.galleryImages)) {
-      settings.galleryImages.forEach((g) => {
-        if (g?.image) preloadImage(optimizeImage(g.image, 700));
-      });
+export function invalidateSiteCache(...sections) {
+  const targets = sections.length > 0 ? sections : Object.keys(KEYS);
+  targets.forEach((sec) => {
+    const key = KEYS[sec];
+    if (!key) return;
+    delete mem[key];
+    delete inflight[key];
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      /* storage unavailable */
     }
-    if (settings.servicesImages && typeof settings.servicesImages === 'object') {
-      Object.values(settings.servicesImages).forEach((u) => {
-        if (typeof u === 'string' && u) preloadImage(optimizeImage(u, 640));
-      });
-    }
-    if (Array.isArray(settings.serviceCategories)) {
-      settings.serviceCategories.forEach((c) => {
-        if (c?.image) preloadImage(optimizeImage(c.image, 640));
-      });
-    }
-  }
+  });
+}
 
-  if (Array.isArray(services)) {
-    services.forEach((s) => {
-      if (s?.active === false || !s?.image) return;
-      preloadImage(optimizeImage(s.image, 240));
-      preloadImage(optimizeImage(s.image, 640));
-      preloadImage(optimizeImage(s.image, 1000));
-    });
-  }
-
-  if (Array.isArray(workshops)) {
-    workshops.forEach((w) => {
-      if (w?.coverImage) preloadImage(w.coverImage);
+export function preloadAllImages({ settings } = {}) {
+  if (!settings) return;
+  if (settings.heroImageUrl) preloadImage(optimizeImage(settings.heroImageUrl, 900));
+  if (settings.logoImageUrl) preloadImage(optimizeImage(settings.logoImageUrl, 320));
+  if (Array.isArray(settings.serviceCategories)) {
+    settings.serviceCategories.slice(0, 4).forEach((c) => {
+      if (c?.image) preloadImage(optimizeImage(c.image, 640));
     });
   }
 }
 
 function dedupeFetch(key, url, transform) {
   if (inflight[key]) return inflight[key];
-  inflight[key] = fetch(url)
+  inflight[key] = fetch(url, { cache: 'no-store' })
     .then((r) => r.json())
     .then((res) => {
       if (res && res.success && res.data !== undefined) {
@@ -113,17 +105,11 @@ export function fetchSettings() {
 }
 
 export function fetchServices() {
-  return dedupeFetch(KEYS.services, '/api/services', (d) => (Array.isArray(d) ? d : [])).then((data) => {
-    if (data) preloadAllImages({ services: data });
-    return data;
-  });
+  return dedupeFetch(KEYS.services, '/api/services', (d) => (Array.isArray(d) ? d : []));
 }
 
 export function fetchWorkshops() {
-  return dedupeFetch(KEYS.workshops, '/api/workshops', (d) => (Array.isArray(d) ? d : [])).then((data) => {
-    if (data) preloadAllImages({ workshops: data });
-    return data;
-  });
+  return dedupeFetch(KEYS.workshops, '/api/workshops', (d) => (Array.isArray(d) ? d : []));
 }
 
 export function fetchReviews() {
@@ -131,13 +117,9 @@ export function fetchReviews() {
 }
 
 let prefetched = false;
-export function prefetchAllSiteData() {
-  preloadAllImages({
-    settings: readCachedSettings(),
-    services: readCachedServices(),
-    workshops: readCachedWorkshops()
-  });
-  if (prefetched) return;
+export function prefetchAllSiteData(force = false) {
+  preloadAllImages({ settings: readCachedSettings() });
+  if (prefetched && !force) return;
   prefetched = true;
   fetchSettings();
   fetchServices();

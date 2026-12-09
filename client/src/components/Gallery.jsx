@@ -66,6 +66,7 @@ export default function Gallery({ galleryImages = [] }) {
                 srcSet={srcSet(t.image, [400, 700, 1000])}
                 sizes="(max-width: 600px) 50vw, (max-width: 1000px) 33vw, 25vw"
                 alt={t.title || 'Studio photo'}
+                loading="lazy"
                 decoding="async"
               />
               {(t.title || t.subtitle) && (

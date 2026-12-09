@@ -110,16 +110,14 @@ app.use((req, res, next) => {
   next();
 });
 
-// Public, read-only content is cached at the edge so repeat visits are instant.
-// Anything requested with a sign-in token is never cached.
+// Public API reads always bypass Edge CDN stale caching so admin updates show up on the very first refresh.
 const PUBLIC_CACHEABLE = /^\/api\/(settings|services|reviews|workshops)\/?$/;
 app.use((req, res, next) => {
-  if (req.method === 'GET' && PUBLIC_CACHEABLE.test(req.path) && !req.headers.authorization && !req.query.all) {
-    // Browsers always revalidate (so a visitor never sees stale content after an admin edit);
-    // only the CDN keeps a copy for a few seconds, keyed per Origin so CORS headers stay accurate.
+  if (req.method === 'GET' && PUBLIC_CACHEABLE.test(req.path)) {
     res.vary('Origin');
-    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
-    res.set('Vercel-CDN-Cache-Control', 'max-age=10, stale-while-revalidate=60');
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.set('CDN-Cache-Control', 'no-store');
+    res.set('Vercel-CDN-Cache-Control', 'no-store');
   }
   next();
 });

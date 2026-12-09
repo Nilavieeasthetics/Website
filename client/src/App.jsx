@@ -12,7 +12,7 @@ import { setPageMeta, siteOrigin } from './lib/seo';
 import { PAGES, businessLd, websiteLd, breadcrumbLd, ogImage } from './lib/seo-data';
 import { resolveStudio } from './lib/studio';
 import { logoutAdmin, onUnauthorized, verifyAdminSession, getAdminToken } from './lib/api';
-import { readCachedSettings, fetchSettings as fetchCachedSettings, prefetchAllSiteData } from './lib/siteCache';
+import { readCachedSettings, fetchSettings as fetchCachedSettings, prefetchAllSiteData, invalidateSiteCache } from './lib/siteCache';
 
 // Everything except the home page is split into its own file and preloaded
 // immediately on startup so navigating between pages happens with zero delay.
@@ -154,8 +154,10 @@ export default function App() {
   };
 
   const handleBackToSite = () => {
+    invalidateSiteCache();
     navigateTo('/');
     fetchSettings();
+    prefetchAllSiteData(true);
   };
 
   const handleAdminLogout = () => {

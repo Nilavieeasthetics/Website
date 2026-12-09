@@ -65,6 +65,7 @@ import {
   Square
 } from 'lucide-react';
 import { adminFetch } from '../lib/api';
+import { updateSiteCache, invalidateSiteCache } from '../lib/siteCache';
 import { bookingTemplates, clientGreetingMessage, leadFollowUpMessage, openWhatsApp, waLink } from '../lib/whatsapp';
 import DashboardOverview from './DashboardOverview';
 import CustomerProfile from './CustomerProfile';
@@ -935,11 +936,21 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
 
     setSiteSettings(newSettings);
     try {
-      await adminFetch('/api/settings', {
+      const res = await adminFetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newSettings)
+        body: JSON.stringify({
+          serviceCategories: newSettings.serviceCategories,
+          servicesImages: newSettings.servicesImages
+        })
       });
+      const resData = await res.json().catch(() => ({}));
+      if (resData?.data) {
+        setSiteSettings(resData.data);
+        updateSiteCache('settings', resData.data);
+      } else {
+        updateSiteCache('settings', newSettings);
+      }
       notify(`Category "${newCatItem.name}" added and saved!`, 'success');
     } catch {
       notify(`Category "${newCatItem.name}" added. Click "Save Media Changes" to persist.`, 'success');
@@ -1026,12 +1037,15 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       const res = await adminFetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newSettings)
+        body: JSON.stringify({
+          serviceCategories: updatedCats,
+          servicesImages: updatedImages
+        })
       });
       const resData = await res.json().catch(() => ({}));
       const persisted = res.ok && resData.success && resData.data ? resData.data : newSettings;
       setSiteSettings(persisted);
-      try { localStorage.setItem('nilavi_site_settings', JSON.stringify(persisted)); } catch { /* ignore */ }
+      updateSiteCache('settings', persisted);
       setEditingCategory(null);
       notify(`Category "${cleanName}" updated successfully!`, 'success');
     } catch {
@@ -1100,13 +1114,18 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       load('/api/bookings', out => out.data && setBookings(out.data)),
       load('/api/inquiries', out => out.data && setInquiries(out.data)),
       load('/api/crm/customers', out => out.data && setCustomers(out.data)),
-      load('/api/services', out => out.data && setServices(out.data)),
+      load('/api/services', out => {
+        if (!out.data) return;
+        setServices(out.data);
+        updateSiteCache('services', out.data);
+      }),
       load('/api/reviews?all=true', out => out.data && setReviews(out.data)),
       load('/api/workshops/admin/registrations?status=new', out => {
         if (typeof out.newCount === 'number') setNewWorkshopRegs(out.newCount);
       }),
       load('/api/settings', out => {
         if (!out.data) return;
+        updateSiteCache('settings', out.data);
         setSiteSettings(prev => ({
           ...prev,
           ...out.data,
@@ -1281,7 +1300,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       if (data.success) {
         if (data.data) {
           setSiteSettings(data.data);
-          try { localStorage.setItem('nilavi_site_settings', JSON.stringify(data.data)); } catch { /* ignore */ }
+          updateSiteCache('settings', data.data);
         }
         setMediaSavedSuccess(true);
         setTimeout(() => setMediaSavedSuccess(false), 4000);
@@ -1311,7 +1330,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       if (data.success) {
         if (data.data) {
           setSiteSettings(data.data);
-          try { localStorage.setItem('nilavi_site_settings', JSON.stringify(data.data)); } catch { /* ignore */ }
+          updateSiteCache('settings', data.data);
         }
         notify(successMsg || 'Section changes saved successfully!', 'success');
       } else {
@@ -1577,6 +1596,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         const data = await res.json();
         if (data.success) {
           if (selectedRecord?.id === id) closeRecordDetail();
+          invalidateSiteCache('services');
           await fetchData();
         }
       } catch (err) {
@@ -1689,6 +1709,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       if (data.success) {
         setShowNewServiceModal(false);
         setNewService({ name: '', category: (siteSettings.serviceCategories?.[0]?.id || 'skin'), dur: '60 min', price: 1500, description: '', image: '' });
+        invalidateSiteCache('services');
         fetchData();
         notify('Treatment service added successfully!', 'success');
       } else {
@@ -1717,6 +1738,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       const data = await res.json();
       if (data.success) {
         setEditingService(null);
+        invalidateSiteCache('services');
         fetchData();
         notify('Treatment service updated successfully!', 'success');
       } else {
@@ -1739,6 +1761,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         const data = await res.json();
         if (data.success) {
           if (selectedRecord?.id === id) closeRecordDetail();
+          invalidateSiteCache('services');
           await fetchData();
         }
       } catch (err) {
@@ -1790,7 +1813,11 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           if (data.success) {
             if (data.data && Array.isArray(data.data.serviceCategories)) {
               setSiteSettings(data.data);
+              updateSiteCache('settings', data.data);
+            } else {
+              invalidateSiteCache('settings');
             }
+            invalidateSiteCache('services');
             if (selectedCategoryView && (selectedCategoryView.toLowerCase() === catId.toLowerCase() || selectedCategoryView.toLowerCase() === catName.toLowerCase())) {
               setSelectedCategoryView(null);
             }
@@ -1823,6 +1850,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       if (data.success) {
         setShowNewReviewModal(false);
         setNewReview({ name: '', service: 'Signature Facial', stars: 5, quote: '', approved: true });
+        invalidateSiteCache('reviews');
         fetchData();
         notify('Review saved successfully!', 'success');
       } else {
@@ -1848,6 +1876,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
       const data = await res.json();
       if (data.success) {
         setReviews(prev => prev.map(r => (r.id === id ? { ...r, ...updates } : r)));
+        invalidateSiteCache('reviews');
         notify(updates.approved === false ? 'Testimonial hidden from the website.' : 'Testimonial is now on the website.', 'success');
       } else {
         notify(data.message || 'That change could not be saved.', 'error');
@@ -1866,6 +1895,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
         const data = await res.json();
         if (data.success) {
           setReviews(prev => prev.filter(r => r.id !== id));
+          invalidateSiteCache('reviews');
           if (selectedRecord?.id === id) closeRecordDetail();
           notify('Testimonial deleted.', 'success');
         } else {

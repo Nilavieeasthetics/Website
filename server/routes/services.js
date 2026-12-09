@@ -10,10 +10,10 @@ const router = express.Router();
 // GET all services from MongoDB (with auto-cleanup of services from deleted categories)
 router.get('/', async (req, res) => {
   try {
-    const list = await Service.find().sort({ createdAt: -1 }).lean();
-
-    // Auto-clean orphaned services whose category was deleted from siteSettings
-    const settings = await Settings.findOne().lean();
+    const [list, settings] = await Promise.all([
+      Service.find().sort({ createdAt: -1 }).lean(),
+      Settings.findOne().select('serviceCategories').lean()
+    ]);
     if (settings && Array.isArray(settings.serviceCategories) && settings.serviceCategories.length > 0 && Array.isArray(list) && list.length > 0) {
       const validCategoryKeys = new Set();
       settings.serviceCategories.forEach(c => {

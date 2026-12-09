@@ -4,6 +4,7 @@ import {
   Calendar, Clock, MapPin, Monitor, Users, CheckCircle2, ArrowRight, ChevronDown, Check
 } from 'lucide-react';
 import { adminFetch } from '../lib/api';
+import { invalidateSiteCache } from '../lib/siteCache';
 import { openWhatsApp } from '../lib/whatsapp';
 import {
   STATUS_LABELS, REG_STATUS_LABELS, formatPrice, formatDate, formatTimeRange, registrationReplyMessage
@@ -189,12 +190,12 @@ export default function WorkshopsAdmin({ onCountChange, categories = [], onCreat
   const patchWorkshop = async (w, body, okText) => {
     const res = await adminFetch(`/api/workshops/admin/${w.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
-    if (res.ok && data.success) { flash('success', okText); loadWorkshops(); } else flash('error', data.message || 'Update failed.');
+    if (res.ok && data.success) { invalidateSiteCache('workshops'); flash('success', okText); loadWorkshops(); } else flash('error', data.message || 'Update failed.');
   };
   const duplicate = async (w) => {
     const res = await adminFetch(`/api/workshops/admin/${w.id}/duplicate`, { method: 'POST' });
     const data = await res.json().catch(() => ({}));
-    if (res.ok && data.success) { flash('success', 'Copy created as a draft.'); loadWorkshops(); } else flash('error', data.message || 'Could not duplicate.');
+    if (res.ok && data.success) { invalidateSiteCache('workshops'); flash('success', 'Copy created as a draft.'); loadWorkshops(); } else flash('error', data.message || 'Could not duplicate.');
   };
   const remove = async (w) => {
     if (deletingId) return;
@@ -209,6 +210,7 @@ export default function WorkshopsAdmin({ onCountChange, categories = [], onCreat
         data = await res.json().catch(() => ({}));
       }
       if (res.ok && data.success) {
+        invalidateSiteCache('workshops');
         flash('success', 'Workshop deleted.');
         await Promise.all([loadWorkshops(), loadRegs()]);
       } else {
@@ -861,7 +863,7 @@ function WorkshopForm({ initial, categoryOptions = [], onCreateCategory, onClose
         method: isEdit ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(toPayload(f))
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success) onSaved(isEdit ? 'Workshop updated.' : 'Workshop created.');
+      if (res.ok && data.success) { invalidateSiteCache('workshops'); onSaved(isEdit ? 'Workshop updated.' : 'Workshop created.'); }
       else setError(data.message || 'Could not save the workshop.');
     } catch { setError('Could not reach the server.'); } finally { setSaving(false); }
   };

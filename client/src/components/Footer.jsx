@@ -2,6 +2,7 @@ import React from 'react';
 import { MapPin, Phone, Mail, Clock, ArrowUpRight, Navigation } from 'lucide-react';
 import WhatsAppIcon from './WhatsAppIcon';
 import { STUDIO, WHATSAPP_NUMBER, mapsUrl, safeUrl } from '../lib/studio';
+import { optimizeImage } from '../lib/img';
 import { generalEnquiryMessage, waLink } from '../lib/whatsapp';
 import BrandMarkText, { BrandTaglineRule } from './BrandMarkText';
 
@@ -26,7 +27,7 @@ export default function Footer({ onNavigate, logoText = STUDIO.tamilName, logoSu
         <div className="nv-footer-grid">
           <div className="nv-footer-brand">
             <a href="/" className="nv-footer-brand-link" onClick={(e) => go(e, '/')} aria-label={`${brandTitle || studio.name} home`}>
-              <img src={logoImageUrl || '/nilavi-gold-logo.png'} alt={brandTitle || studio.name} className="nv-footer-logo" />
+              <img src={logoImageUrl ? optimizeImage(logoImageUrl, 320) : '/nilavi-gold-logo.png'} alt={brandTitle || studio.name} loading="lazy" decoding="async" className="nv-footer-logo" />
               {(brandTitle || brandSub) && (
                 <span className="nv-footer-brand-copy">
                   {brandTitle && <BrandMarkText text={brandTitle} logoStyle={logoStyle} dark={true} className="nv-footer-brand-text" wordmarkHeight={36} />}

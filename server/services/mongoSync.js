@@ -9,20 +9,23 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_FILE = path.join(__dirname, '..', 'data', 'nilavi_db.json');
 
+let seededOnce = false;
+
 /**
  * Initializes and syncs initial data from nilavi_db.json and ensures the
  * official studio administrator email from .env exists in MongoDB.
  */
 export async function seedMongoFromLocalData() {
-  try {
+  if (seededOnce) return;
+  syncedCheck: try {
     const officialEmail = getOfficialAdminEmail();
+    const existingSettingsCount = await Settings.estimatedDocumentCount();
 
-    if (fs.existsSync(DB_FILE)) {
+    if (existingSettingsCount === 0 && fs.existsSync(DB_FILE)) {
       const raw = fs.readFileSync(DB_FILE, 'utf-8');
       const data = JSON.parse(raw);
 
-      const existingSettings = await Settings.findOne();
-      if (!existingSettings && data.siteSettings) {
+      if (data.siteSettings) {
         console.log('📦 Initializing default siteSettings into MongoDB...');
         await Settings.create(data.siteSettings);
         console.log('✅ siteSettings successfully saved in MongoDB!');
@@ -58,8 +61,10 @@ export async function seedMongoFromLocalData() {
       );
     }
 
+    seededOnce = true;
     console.log('🚀 All studio and CRM data is fully synchronized and powered by MongoDB.');
   } catch (err) {
     console.warn('⚠️ Notice during MongoDB startup check:', err.message);
+    break syncedCheck;
   }
 }

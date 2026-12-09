@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, Calendar, Menu, X } from 'lucide-react';
 import { STUDIO } from '../lib/studio';
+import { optimizeImage } from '../lib/img';
 import BrandMarkText, { BrandTaglineRule } from './BrandMarkText';
 
 const LINKS = [
@@ -73,7 +74,7 @@ export default function Header({
     if (onNavigate) onNavigate(path + anchor);
   };
 
-  const logo = logoImageUrl || '/nilavi-gold-logo.png';
+  const logo = logoImageUrl ? optimizeImage(logoImageUrl, 320) : '/nilavi-gold-logo.png';
   const brandTitle = String(logoText || '').trim();
   const brandSub = String(logoSubtitle || '').trim();
   const isActive = (l) => l.match(currentPath, hash);
