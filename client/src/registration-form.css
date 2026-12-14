@@ -1,5 +1,16 @@
 /* ---------- Custom Registration Form (/registeration) & Admin Builder ---------- */
 
+.spin {
+  animation: rfSpin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes rfSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .rf-page {
   min-height: 75vh;
   background: var(--nv-ivory, #faf7f3);
