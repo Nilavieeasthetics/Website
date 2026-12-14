@@ -110,7 +110,13 @@ export default function ContactPage({ onNavigate, studio = STUDIO, whatsappNumbe
               <div className="ct-tile">
                 <Mail size={20} strokeWidth={1.5} />
                 <h2>Email</h2>
-                <p><a href={`mailto:${studio.email}`}>{studio.email}</a></p>
+                <p>
+                  <a href={`mailto:${studio.email}`}>
+                    {studio.email.includes('@')
+                      ? <>{studio.email.split('@')[0]}@<wbr />{studio.email.split('@').slice(1).join('@')}</>
+                      : studio.email}
+                  </a>
+                </p>
               </div>
             )}
           </div>

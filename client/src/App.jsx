@@ -21,6 +21,7 @@ const loaders = {
   workshops: () => import('./pages/WorkshopsPage'),
   contact: () => import('./pages/ContactPage'),
   booking: () => import('./pages/BookingPage'),
+  registrationForm: () => import('./pages/RegistrationFormPage'),
   notFound: () => import('./pages/NotFoundPage'),
   adminLogin: () => import('./admin/AdminLogin'),
   adminDashboard: () => import('./admin/AdminDashboard')
@@ -29,6 +30,7 @@ const ServicesPage = lazy(loaders.services);
 const WorkshopsPage = lazy(loaders.workshops);
 const ContactPage = lazy(loaders.contact);
 const BookingPage = lazy(loaders.booking);
+const RegistrationFormPage = lazy(loaders.registrationForm);
 const AdminLogin = lazy(loaders.adminLogin);
 const AdminDashboard = lazy(loaders.adminDashboard);
 const NotFoundPage = lazy(loaders.notFound);
@@ -212,6 +214,9 @@ export default function App() {
           servicesImages={siteSettings?.servicesImages}
         />
       );
+    }
+    if (path === '/registeration' || path === '/registration') {
+      return <RegistrationFormPage />;
     }
     return <NotFoundPage onNavigate={navigateTo} />;
   };

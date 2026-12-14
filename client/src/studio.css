@@ -444,11 +444,11 @@ body { background: var(--nv-ivory); -webkit-font-smoothing: antialiased; }
 /* ---------- Contact (simplified) ---------- */
 .ct-section { padding: clamp(32px, 5vw, 64px) 0 var(--nv-section); background: var(--nv-sand); }
 .ct-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: clamp(20px, 3vw, 32px); }
-.ct-tile { background: #F7F3E8; border: 1px solid var(--nv-line); border-radius: 4px; padding: 24px; display: grid; gap: 8px; align-content: start; color: var(--nv-plum); }
+.ct-tile { background: #F7F3E8; border: 1px solid var(--nv-line); border-radius: 4px; padding: 22px 20px; display: grid; gap: 8px; align-content: start; color: var(--nv-plum); min-width: 0; }
 .ct-tile svg { color: var(--nv-gold-deep); }
 .ct-tile h2 { font: 600 .7rem/1 var(--nv-body); letter-spacing: .22em; text-transform: uppercase; color: var(--nv-muted); margin: 6px 0 0; }
-.ct-tile p { margin: 0; font: 500 1.35rem/1.3 var(--nv-display); color: var(--nv-plum); }
-.ct-tile a:not(.nv-textlink) { color: inherit; text-decoration: none; }
+.ct-tile p { margin: 0; font: 500 clamp(.95rem, 1.15vw, 1.08rem)/1.35 var(--nv-display); color: var(--nv-plum); min-width: 0; overflow-wrap: break-word; }
+.ct-tile a:not(.nv-textlink) { color: inherit; text-decoration: none; overflow-wrap: break-word; }
 .ct-tile .nv-textlink { justify-self: start; margin-top: 4px; font-size: .74rem; }
 .ct-muted { font-size: .84rem; color: var(--nv-muted); }
 .ct-split { display: grid; grid-template-columns: 1.1fr 1fr; gap: clamp(16px, 2.4vw, 28px); align-items: stretch; }

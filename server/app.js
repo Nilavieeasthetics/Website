@@ -25,6 +25,7 @@ import crmRouter from './routes/crm.js';
 import settingsRouter from './routes/settings.js';
 import workshopsRouter from './routes/workshops.js';
 import seoRouter from './routes/seo.js';
+import registrationFormRouter from './routes/registrationForm.js';
 
 const app = express();
 
@@ -85,7 +86,7 @@ app.use(cors({
 app.use(cookieParser());
 // Allow larger payloads only for admin media upload endpoints; cap all other routes at 512kb
 const uploadJsonParser = express.json({ limit: '35mb' });
-app.use(['/api/settings', '/api/services', '/api/workshops'], uploadJsonParser);
+app.use(['/api/settings', '/api/services', '/api/workshops', '/api/registration-form'], uploadJsonParser);
 app.use(express.json({ limit: '512kb' }));
 app.use(express.urlencoded({ extended: true, limit: '512kb' }));
 
@@ -111,7 +112,7 @@ app.use((req, res, next) => {
 });
 
 // Public API reads always bypass Edge CDN stale caching so admin updates show up on the very first refresh.
-const PUBLIC_CACHEABLE = /^\/api\/(settings|services|reviews|workshops)\/?$/;
+const PUBLIC_CACHEABLE = /^\/api\/(settings|services|reviews|workshops|registration-form)\/?$/;
 app.use((req, res, next) => {
   if (req.method === 'GET' && PUBLIC_CACHEABLE.test(req.path)) {
     res.vary('Origin');
@@ -169,6 +170,7 @@ app.use('/api/reviews', reviewsRouter);
 app.use('/api/crm', crmRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/workshops', workshopsRouter);
+app.use('/api/registration-form', registrationFormRouter);
 // robots.txt and sitemap.xml (reachable at /robots.txt, /sitemap.xml and under /api)
 app.use('/api', seoRouter);
 

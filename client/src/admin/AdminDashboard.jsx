@@ -62,14 +62,17 @@ import {
   PanelLeftClose,
   BarChart3,
   CheckSquare,
-  Square
+  Square,
+  ClipboardList
 } from 'lucide-react';
 import { adminFetch } from '../lib/api';
 import { updateSiteCache, invalidateSiteCache } from '../lib/siteCache';
+import { isImageFile, isSvgFile, readCompressedImageFile } from '../lib/imageUpload';
 import { bookingTemplates, clientGreetingMessage, leadFollowUpMessage, openWhatsApp, waLink } from '../lib/whatsapp';
 import DashboardOverview from './DashboardOverview';
 import CustomerProfile from './CustomerProfile';
 import WorkshopsAdmin from './WorkshopsAdmin';
+import RegistrationFormAdmin from './RegistrationFormAdmin';
 import { HERO_DEFAULTS, cleanCopy } from '../lib/siteCopy';
 import { STUDIO, WHATSAPP_NUMBER, buildMapsEmbedUrl, isSafeHttpUrl, extractIframeSrc, formatPhoneDisplay, normalizeWaDigits } from '../lib/studio';
 import { LOGO_FONTS, LOGO_WEIGHTS, LOGO_DESIGNS, SINGLE_WEIGHT_FONTS, DEFAULT_LOGO_STYLE } from '../lib/brandStyle';
@@ -85,58 +88,7 @@ const todayLocal = () => {
 
 // Reads an image file into a data URL. SVG files are always labelled image/svg+xml,
 // because some browsers report them with an empty type, which would break the upload.
-const IMAGE_NAME = /\.(svg|png|jpe?g|webp|gif|avif|ico)$/i;
-const isImageFile = (file) => Boolean(file) && (String(file.type).startsWith('image/') || IMAGE_NAME.test(file.name || ''));
-const isSvgFile = (file) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '');
-function readImageFile(file, maxDim = 1600) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error);
-    reader.onload = () => {
-      let url = String(reader.result || '');
-      if (isSvgFile(file) && !url.startsWith('data:image/svg+xml')) {
-        url = url.replace(/^data:[^,]*,/, 'data:image/svg+xml;base64,');
-      }
-      const skipCompress = isSvgFile(file) || file.type === 'image/gif' || file.type === 'image/x-icon' || /\.ico$/i.test(file.name || '');
-      if (skipCompress || typeof document === 'undefined') {
-        resolve(url);
-        return;
-      }
-
-      const img = new Image();
-      img.onerror = () => resolve(url);
-      img.onload = () => {
-        const longest = Math.max(img.width || 0, img.height || 0);
-        if (!longest || (longest <= maxDim && file.size <= 350 * 1024)) {
-          resolve(url);
-          return;
-        }
-        const scale = Math.min(1, maxDim / longest);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(url);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-        let compressed = canvas.toDataURL('image/webp', 0.86);
-        if (!compressed.startsWith('data:image/webp')) {
-          compressed = canvas.toDataURL('image/jpeg', 0.85);
-        }
-        if (compressed.length > 2.2 * 1024 * 1024) {
-          const stepDown = canvas.toDataURL('image/webp', 0.72);
-          if (stepDown.startsWith('data:image/webp')) compressed = stepDown;
-        }
-        resolve(compressed.length < url.length ? compressed : url);
-      };
-      img.src = url;
-    };
-    reader.readAsDataURL(file);
-  });
-}
+const readImageFile = readCompressedImageFile;
 // Professional Drag & Drop Image Upload Zone Component
 function ImageDropzone({
   onImageSelected,
@@ -738,6 +690,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
   // Topbar dropdown states
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [newWorkshopRegs, setNewWorkshopRegs] = useState(0);
+  const [newFormRegs, setNewFormRegs] = useState(0);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
   // CRM State
@@ -2860,6 +2813,16 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
           </button>
 
           <button
+            className={`pro-nav-item ${activeTab === 'registration-form' ? 'active' : ''}`}
+            onClick={() => switchTab('registration-form')}
+            title={sideCollapsed ? 'Form Registration' : undefined}
+          >
+            <span className="pro-nav-icon"><ClipboardList size={18} /></span>
+            {!hideLabels && <span className="pro-nav-label">Form Registration</span>}
+            {newFormRegs > 0 && <span className="wsa-nav-badge" aria-label={`${newFormRegs} new form registrations`}>{newFormRegs}</span>}
+          </button>
+
+          <button
             className={`pro-nav-item ${activeTab === 'media' ? 'active' : ''}`}
             onClick={() => switchTab('media')}
             title={sideCollapsed ? 'Site Logo & Media' : undefined}
@@ -3093,6 +3056,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 {activeTab === 'customers' && 'Client Directory & Records'}
                 {activeTab === 'services' && 'Treatment Menu & Pricing'}
                 {activeTab === 'workshops' && 'Workshops & Registrations'}
+                {activeTab === 'registration-form' && 'Form Registration (/registeration)'}
                 {activeTab === 'media' && 'Site Branding & Media'}
                 {activeTab === 'reviews' && 'Client Testimonials'}
               </h2>
@@ -3103,6 +3067,7 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
                 {activeTab === 'customers' && 'Client relationship records, visit frequencies, and lifetime value tracking.'}
                 {activeTab === 'services' && 'Curate salon service categories, treatment timings, and pricing tiers.'}
                 {activeTab === 'workshops' && 'Create workshops, manage registrations and contact participants on WhatsApp.'}
+                {activeTab === 'registration-form' && 'Build your custom /registeration form, banner, QR payment block, preview live, and review submissions.'}
                 {activeTab === 'media' && 'Update the customer-facing website logo, hero banners, and gallery showcases in real time.'}
                 {activeTab === 'reviews' && 'Manage customer ratings and spotlight client reviews on the homepage.'}
               </p>
@@ -5380,6 +5345,13 @@ export default function AdminDashboard({ onLogout, onBackToSite, whatsappNumber 
               onCountChange={setNewWorkshopRegs}
               categories={siteSettings.serviceCategories || []}
               onCreateCategory={(name) => saveNewCategory({ name })}
+            />
+          )}
+
+          {activeTab === 'registration-form' && (
+            <RegistrationFormAdmin
+              onNotify={notify}
+              onNewCountChange={setNewFormRegs}
             />
           )}
 
